@@ -27,6 +27,10 @@ const securityHeaders = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  experimental: {
+    // Set by the Next.js security upgrade agent; keeps future upgrade advisories visible.
+    agentUpgrade: 'security',
+  },
   // Keep `pg` as a runtime require so its internal dynamic loads work in route handlers and proxy.
   serverExternalPackages: ['pg'],
   async headers() {
