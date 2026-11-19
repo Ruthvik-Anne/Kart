@@ -17,6 +17,7 @@ const KIND_ICON = { urgent: '⚡', normal: '⏱', long_term: '📅' } as const;
 export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
   const { k, me } = useKart();
   const pr = k.priority(t);
+  const poster = k.user(t.posterId);
   const mine = t.bids.find(b => b.providerId === me?.id);
   const match = showMatch && mine ? k.match(t, mine) : null;
   const overdue = t.deadline < Date.now();
@@ -63,6 +64,11 @@ export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
               </svg>
               {k.posterLabel(t, me)}
+              {!t.anonymous && poster?.studentVerified && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-brand-50 px-1 text-[8px] font-bold text-brand-800" title="Verified student">
+                  ✓ Verified
+                </span>
+              )}
             </span>
           )}
           <span className="flex items-center gap-1 text-muted">
@@ -84,7 +90,13 @@ export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
 
         {/* Footer */}
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-          <strong className="font-display text-xl text-ink">{kc(t.budget)}</strong>
+          <div>
+            <strong className="font-display text-xl text-ink">{kc(t.budget)}</strong>
+            <span className="mt-0.5 flex items-center gap-1 text-[9px] font-bold text-muted">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+              Escrow protected
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             {match && <ScoreChip score={match.score} label="Match" parts={match.parts} />}
             <Link

@@ -5,7 +5,7 @@ import { Kart, seed, type Db, type Result } from './db';
 import type { User } from '@/rbac/policy';
 import { ACTIONS } from '@/server/service';
 
-const DB_KEY = 'kart-web-db-v4';
+const DB_KEY = 'kart-web-db-v5';
 const SESSION_KEY = 'kart-web-session-v1';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error' }
@@ -178,7 +178,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <StoreCtx.Provider value={value}>
       {children}
-      <div aria-live="polite" className="fixed bottom-5 right-5 z-50 grid gap-2">
+      <div aria-live="polite" className="fixed inset-x-3 bottom-20 z-50 grid gap-2 md:inset-x-auto md:bottom-5 md:right-5 md:w-auto">
         {toasts.map(t => (
           <div key={t.id} role="status" className={`rounded-xl px-4 py-3 text-xs font-bold text-white shadow-lg ${t.tone === 'error' ? 'bg-red-700' : 'bg-brand-900'}`}>{t.text}</div>
         ))}

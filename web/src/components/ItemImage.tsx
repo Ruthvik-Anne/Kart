@@ -1,78 +1,124 @@
+'use client';
+import { useState } from 'react';
 import { cx } from './ui';
 
-export function getImageUrl(name: string, type: 'product' | 'store' | 'user' | 'task' | 'listing' | 'event' | 'hero'): string {
+type Kind = 'product' | 'store' | 'user' | 'task' | 'listing' | 'event' | 'hero';
+
+// Images are self-hosted in /public/img so the prototype never depends on a third-party CDN.
+// Sources and licences are listed in public/img/CREDITS.md.
+const MATCHERS: Record<Exclude<Kind, 'user'>, [RegExp, string][]> = {
+  product: [
+    [/dosa|combo/, '/img/dosa.jpg'],
+    [/coffee|cold brew|latte/, '/img/cold-coffee.jpg'],
+    [/rice|bowl|paneer|curry/, '/img/rice-bowl.jpg'],
+    [/sandwich|toast/, '/img/sandwich.jpg'],
+    [/drawing|kit|geometry/, '/img/stationery.jpg'],
+    [/record|book|notebook/, '/img/textbook.jpg'],
+    [/calculator/, '/img/calculator.jpg'],
+  ],
+  store: [
+    [/bites|canteen|cafe|kitchen/, '/img/canteen.jpg'],
+    [/green|plate/, '/img/green-canteen.jpg'],
+    [/xerox|print|copy/, '/img/xerox.jpg'],
+    [/scholar|stationery|supply/, '/img/stationery.jpg'],
+  ],
+  listing: [
+    [/textbook|book|structure|record/, '/img/textbook.jpg'],
+    [/cycle|bike|bicycle/, '/img/bicycle.jpg'],
+    [/calculator/, '/img/calculator.jpg'],
+    [/lamp|furniture|chair|desk/, '/img/stationery.jpg'],
+  ],
+  event: [
+    [/hack|sprint|code/, '/img/hackathon.jpg'],
+    [/design|portfolio|art/, '/img/design-event.jpg'],
+    [/founder|startup|talk/, '/img/founders.jpg'],
+    [/music|mic|concert|night/, '/img/music.jpg'],
+  ],
+  task: [
+    [/digital|design|code|website/, '/img/hackathon.jpg'],
+    [/academic|proofread|tutor|assignment|notes/, '/img/textbook.jpg'],
+    [/pickup|delivery|collect|printout/, '/img/campus.jpg'],
+  ],
+  hero: [[/.*/, '/img/campus.jpg']],
+};
+
+const FALLBACK_ICON: Record<Kind, string> = {
+  product: '🛍️',
+  store: '🏪',
+  user: '👤',
+  task: '⚡',
+  listing: '📦',
+  event: '🎟️',
+  hero: '🏫',
+};
+
+/** Resolve a stable local image for a named item. Users get generated initials instead. */
+export function getImageUrl(name: string, type: Kind): string | null {
+  if (type === 'user') return null;
   const n = name.toLowerCase();
-  
-  if (type === 'product') {
-    if (n.includes('dosa')) return 'https://images.unsplash.com/photo-1589301760014-d929f39ce9b1?w=400&q=80';
-    if (n.includes('coffee')) return 'https://images.unsplash.com/photo-1461023058943-0708e52c80cf?w=400&q=80';
-    if (n.includes('rice') || n.includes('bowl')) return 'https://images.unsplash.com/photo-1548943487-a2e4b43b4850?w=400&q=80';
-    if (n.includes('sandwich')) return 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=400&q=80';
-    if (n.includes('drawing') || n.includes('kit')) return 'https://images.unsplash.com/photo-1585250069004-f6b8b08fa176?w=400&q=80';
-    if (n.includes('record') || n.includes('book')) return 'https://images.unsplash.com/photo-1532153975070-2e9ab71f1b14?w=400&q=80';
-    if (n.includes('calculator')) return 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=400&q=80';
-    return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80'; // generic product
-  }
-  
-  if (type === 'store') {
-    if (n.includes('bites')) return 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400&q=80';
-    if (n.includes('green')) return 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80';
-    if (n.includes('xerox')) return 'https://images.unsplash.com/photo-1562564055-71e051d33c19?w=400&q=80';
-    if (n.includes('scholar')) return 'https://images.unsplash.com/photo-1517702145080-e4a4d91435bb?w=400&q=80';
-    return 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&q=80'; // generic store
-  }
-  
-  if (type === 'user') {
-    if (n.includes('alex')) return 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80';
-    if (n.includes('riya')) return 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80';
-    if (n.includes('nikhil')) return 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=100&q=80';
-    if (n.includes('meera')) return 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&q=80';
-    if (n.includes('dean')) return 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&q=80';
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=123F36&color=E8DCC4`; // fallback avatar
-  }
-
-  if (type === 'listing') {
-    if (n.includes('textbook') || n.includes('structure')) return 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=400&q=80';
-    if (n.includes('cycle') || n.includes('bike')) return 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=400&q=80';
-    if (n.includes('calculator')) return 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?w=400&q=80';
-    return 'https://images.unsplash.com/photo-1493723843671-1d655e66ac1c?w=400&q=80';
-  }
-
-  if (type === 'event') {
-    if (n.includes('hack')) return 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=400&q=80';
-    if (n.includes('design')) return 'https://images.unsplash.com/photo-1561070791-2526d30994b5?w=400&q=80';
-    if (n.includes('founder')) return 'https://images.unsplash.com/photo-1475721028070-2051152a5127?w=400&q=80';
-    if (n.includes('mic') || n.includes('music')) return 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=400&q=80';
-    return 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&q=80';
-  }
-
-  if (type === 'task') {
-    if (n.includes('digital') || n.includes('design')) return 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=400&q=80';
-    if (n.includes('academic') || n.includes('proofread') || n.includes('tutor')) return 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=400&q=80';
-    if (n.includes('pickup') || n.includes('delivery')) return 'https://images.unsplash.com/photo-1518281361980-b26bfd556770?w=400&q=80';
-    return 'https://images.unsplash.com/photo-1484480974693-6ca0a78f11ec?w=400&q=80';
-  }
-
-  if (type === 'hero') {
-    return 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=80'; // collaborative students
-  }
-
-  return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80';
+  const hit = MATCHERS[type].find(([re]) => re.test(n));
+  if (hit) return hit[1];
+  return type === 'event' || type === 'task' || type === 'hero' ? '/img/campus.jpg' : '/img/stationery.jpg';
 }
 
-export function ItemImage({ 
-  name, type, className, icon 
-}: { 
-  name: string; type: 'product' | 'store' | 'user' | 'task' | 'listing' | 'event' | 'hero'; className?: string; icon?: string 
+const AVATAR_TONES = [
+  'bg-brand-900 text-cream-50',
+  'bg-gold-500 text-brand-950',
+  'bg-brand-700 text-cream-50',
+  'bg-cream-300 text-brand-900',
+  'bg-info-700 text-white',
+];
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const first = parts[0][0] ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? '' : parts[0][1] ?? '';
+  return (first + last).toUpperCase();
+}
+
+function toneFor(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_TONES[h % AVATAR_TONES.length];
+}
+
+export function ItemImage({
+  name, type, className, icon,
+}: {
+  name: string; type: Kind; className?: string; icon?: string;
 }) {
-  const url = getImageUrl(name, type);
+  const [failed, setFailed] = useState(false);
+  const src = getImageUrl(name, type);
+
+  if (type === 'user') {
+    return (
+      <div
+        className={cx('grid place-items-center overflow-hidden font-display text-sm font-extrabold', toneFor(name), className)}
+        role="img"
+        aria-label={name}
+        title={name}
+      >
+        <span aria-hidden>{initialsOf(name)}</span>
+      </div>
+    );
+  }
+
   return (
     <div className={cx('relative overflow-hidden bg-brand-100', className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={name} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
-      {icon && (
-        <div className="absolute inset-0 flex items-center justify-center bg-brand-950/20 backdrop-blur-[2px] opacity-0 hover:opacity-100 transition-opacity">
-          <span className="text-4xl drop-shadow-md" aria-hidden>{icon}</span>
+      {src && !failed ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={src}
+          alt={name}
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-brand-100 via-cream-100 to-gold-100" role="img" aria-label={name}>
+          <span className="text-3xl drop-shadow-sm" aria-hidden>{icon ?? FALLBACK_ICON[type]}</span>
         </div>
       )}
     </div>

@@ -34,6 +34,8 @@ export interface User {
   name: string;
   roles: Role[];
   providerEnabled?: boolean; // capability on a student, granted after verification
+  /** Campus e-mail verified student; shown as a trust signal in the marketplace and task board. */
+  studentVerified?: boolean;
   storeId?: string;
   storeType?: StoreType;
   campusId: string;

@@ -57,6 +57,7 @@ export default function Events() {
         <CardGrid>
           {approved.map(e => {
             const left = k.seatsLeft(e), has = tickets.some(t => t.eventId === e.id), mine = e.hostId === me.id;
+            const affordable = e.price <= 0 || k.balance(me.id) >= e.price;
             return (
               <article key={e.id} className="group overflow-hidden rounded-2xl border border-line bg-surface hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
                 <ItemImage name={e.name} type="event" className="h-32 w-full transition-transform duration-500 group-hover:scale-105" icon={e.icon} />
@@ -69,11 +70,22 @@ export default function Events() {
                     {e.place} · {left > 0 ? <span className="text-brand-900">{left} seats left</span> : <span className="text-danger-700 font-bold">Full</span>}
                   </div>
                   <div className="mt-3 flex items-center justify-between">
-                    <span className="font-display text-lg font-bold">{e.price ? kc(e.price) : 'Free'}</span>
-                    <Button size="sm" disabled={has || mine || left <= 0 || e.price > 0} onClick={() => act(kart => kart.registerEvent(me, e.id), 'You’re in! Ticket added')}>
-                      {mine ? 'Your event' : has ? 'Registered' : left <= 0 ? 'Sold out' : e.price > 0 ? 'Payments unavailable' : 'Register'}
+                    <span className="font-display text-lg font-bold">
+                      {e.price ? kc(e.price) : 'Free'}
+                      {e.price > 0 && <small className="ml-1 text-[10px] font-normal text-muted">from wallet</small>}
+                    </span>
+                    <Button
+                      size="sm"
+                      disabled={has || mine || left <= 0 || !affordable}
+                      title={!affordable ? `Top up ${kc(e.price - k.balance(me.id))} in your KC wallet to register` : undefined}
+                      onClick={() => act(kart => kart.registerEvent(me, e.id), 'You’re in! Ticket added')}
+                    >
+                      {mine ? 'Your event' : has ? 'Registered' : left <= 0 ? 'Sold out' : !affordable ? 'Not enough KC' : e.price > 0 ? `Register · ${kc(e.price)}` : 'Register'}
                     </Button>
                   </div>
+                  {e.price > 0 && !has && !mine && left > 0 && (
+                    <p className="mt-1.5 text-right text-[10px] text-muted">Paid from your KC wallet · no cash needed</p>
+                  )}
                 </div>
               </article>
             );

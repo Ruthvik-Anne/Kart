@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
 import { useKart } from '@/mock/StoreProvider';
 import { TaskCard } from '@/components/TaskCard';
 import { Badge, Card, Empty, kc, PageHead, Stat, StatGrid, when, cx } from '@/components/ui';
@@ -17,6 +18,7 @@ const MODULES = [
 
 export default function Dashboard() {
   const { k, me } = useKart();
+  const [copied, setCopied] = useState(false);
   if (!me) return null;
 
   const hour = new Date().getHours();
@@ -46,6 +48,47 @@ export default function Dashboard() {
         </h1>
         <p className="mt-1 text-sm text-muted">Everything you need on campus, in one place.</p>
       </div>
+
+      {/* Live order strip: the one thing a hungry student opens the app for */}
+      {active.length > 0 && (
+        <Link
+          href="/orders"
+          className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-3.5 transition-colors hover:bg-brand-100"
+        >
+          <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-brand-900 text-base text-cream-50" aria-hidden>◫</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-brand-700">Continue where you left off</span>
+            <span className="block truncate text-sm font-bold text-ink">
+              {active[0].title} · <span className="text-brand-800">{active[0].status}</span>
+            </span>
+          </span>
+          <span className="text-[11px] font-bold text-brand-800">
+            {kc(active[0].amount)} →
+          </span>
+        </Link>
+      )}
+
+      {/* One live promo, with the code one tap away */}
+      {k.db.promos.find(p => p.active) && (() => {
+        const promo = k.db.promos.find(p => p.active)!;
+        return (
+          <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-gold-100 bg-gold-50 px-3.5 py-3">
+            <span className="text-base" aria-hidden>🏷️</span>
+            <span className="text-xs font-bold text-gold-700">{promo.label}</span>
+            <button
+              type="button"
+              onClick={() => { void navigator.clipboard?.writeText(promo.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}
+              className="rounded-lg border border-dashed border-gold-600/50 bg-surface px-2.5 py-1 font-mono text-[11px] font-extrabold tracking-wider text-brand-900 hover:border-gold-600"
+              aria-label={`Copy promo code ${promo.code}`}
+            >
+              {copied ? 'Copied ✓' : promo.code}
+            </button>
+            <Link href="/food" className="ml-auto text-[11px] font-bold text-brand-800 underline hover:no-underline">
+              Use on Food & Canteen →
+            </Link>
+          </div>
+        );
+      })()}
 
       {/* Stats row */}
       <StatGrid>
