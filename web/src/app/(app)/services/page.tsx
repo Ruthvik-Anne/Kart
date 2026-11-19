@@ -26,7 +26,7 @@ export default function Services() {
         {k.db.services.map(s => {
           const provider = k.user(s.providerId), profile = k.profile(s.providerId);
           return (
-            <article key={s.id} className="group overflow-hidden rounded-2xl border border-line bg-surface hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200 transition-all duration-200">
+            <article key={s.id} className="group overflow-hidden rounded-2xl border border-line bg-surface hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200 transition-[transform,box-shadow,border-color] duration-200">
               <ItemImage name={s.name} type="task" className="h-32 w-full transition-transform duration-500 group-hover:scale-105" icon={s.icon} />
               <div className="p-4">
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">{profile ? `★ ${profile.rating.toFixed(1)} · ` : ''}{provider?.name}</div>

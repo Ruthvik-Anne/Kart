@@ -1,8 +1,11 @@
 'use client';
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { Permission, Resource } from '@/rbac/policy';
 import { can } from '@/rbac/policy';
 import { useKart } from '@/mock/StoreProvider';
+import { AnimatedNumber, EASE } from '@/components/motion';
+import { Art, type ArtName } from '@/components/Icon3D';
 
 export const kc = (n: number) => `${n.toLocaleString('en-IN')} KC`;
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -16,7 +19,10 @@ export function timeLeft(ts: number, now = Date.now()) {
 }
 
 /* ─── Button ──────────────────────────────────────────────────────────────── */
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type BtnProps = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration' | 'onTransitionEnd'
+> & {
   variant?: 'primary' | 'secondary' | 'gold' | 'danger' | 'ghost';
   size?: 'xs' | 'sm' | 'md' | 'lg';
   loading?: boolean;
@@ -24,6 +30,7 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export function Button({ variant = 'primary', size = 'md', className, loading, disabled, icon, children, ...p }: BtnProps) {
+  const reduce = useReducedMotion();
   const v = {
     primary:   'bg-brand-900 text-cream-50 hover:bg-brand-800 active:bg-brand-950 shadow-sm',
     secondary: 'border border-line bg-surface text-brand-900 hover:bg-brand-50 active:bg-brand-100',
@@ -40,19 +47,21 @@ export function Button({ variant = 'primary', size = 'md', className, loading, d
   }[size];
 
   return (
-    <button
+    <motion.button
       {...p}
       disabled={disabled || loading}
+      whileTap={reduce || disabled || loading ? undefined : { scale: 0.97 }}
+      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
       className={cx(
         'inline-flex items-center justify-center font-bold whitespace-nowrap',
-        'transition-all duration-150 select-none',
+        'transition-colors duration-150 select-none',
         'disabled:cursor-not-allowed disabled:opacity-50',
         s, v, className
       )}
     >
       {loading ? <SpinnerIcon size={size === 'lg' ? 16 : 14} /> : icon}
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -70,7 +79,7 @@ export function Card({ children, className, as: Tag = 'section', hover }: { chil
   return (
     <Tag className={cx(
       'rounded-2xl border border-line bg-surface',
-      hover && 'transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200',
+      hover && 'transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200',
       'p-5', className
     )}>
       {children}
@@ -99,51 +108,82 @@ export function Badge({ children, tone = 'green', dot }: { children: ReactNode; 
 
 /* ─── PageHead ────────────────────────────────────────────────────────────── */
 export function PageHead({ kicker, title, sub, action }: { kicker: string; title: string; sub?: string; action?: ReactNode }) {
+  const reduce = useReducedMotion();
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4 animate-fade-in">
+    <motion.div
+      className="mb-7 flex flex-wrap items-end justify-between gap-4"
+      initial={reduce ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.38, ease: EASE }}
+    >
       <div>
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[2px] text-gold-600">
-          <span className="h-px w-4 bg-gold-500 inline-block" />
+          <motion.span
+            className="inline-block h-px origin-left bg-gold-500"
+            initial={reduce ? false : { scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            style={{ width: 16 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.1 }}
+          />
           {kicker}
         </div>
         <h1 className="mt-1.5 font-display text-[28px] font-bold tracking-tight text-ink leading-tight">{title}</h1>
         {sub && <p className="mt-1 text-sm text-muted leading-relaxed">{sub}</p>}
       </div>
       {action && <div className="flex items-center gap-2 flex-shrink-0">{action}</div>}
-    </div>
+    </motion.div>
   );
 }
 
 /* ─── Stat ────────────────────────────────────────────────────────────────── */
-export function Stat({ label, value, note, icon, accent }: { label: string; value: ReactNode; note?: string; icon?: string; accent?: boolean }) {
+export function Stat({ label, value, note, icon, art, accent }: { label: string; value: ReactNode; note?: string; icon?: string; art?: ArtName; accent?: boolean }) {
+  const reduce = useReducedMotion();
   return (
-    <div className={cx(
-      'rounded-2xl border p-5 transition-all duration-200',
-      accent
-        ? 'border-brand-700 bg-brand-900 text-cream-50'
-        : 'border-line bg-surface hover:border-brand-200 hover:shadow-sm'
-    )}>
+    <motion.div
+      className={cx(
+        'rounded-2xl border p-5',
+        accent
+          ? 'border-brand-700 bg-brand-900 text-cream-50'
+          : 'border-line bg-surface hover:border-brand-200 hover:shadow-sm'
+      )}
+      initial={reduce ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: EASE }}
+      whileHover={reduce ? undefined : { y: -2 }}
+    >
       <div className={cx('flex items-center justify-between', accent ? 'text-brand-200' : 'text-muted')}>
         <span className="text-[11px] font-medium">{label}</span>
-        {icon && <span className="text-base opacity-70" aria-hidden>{icon}</span>}
+        {art
+          ? <Art name={art} size={26} />
+          : icon && <span className="text-base opacity-70" aria-hidden>{icon}</span>}
       </div>
-      <div className={cx('mt-2 font-display text-2xl font-bold leading-none', accent ? 'text-cream-50' : 'text-ink')}>{value}</div>
+      <div className={cx('mt-2 font-display text-2xl font-bold leading-none', accent ? 'text-cream-50' : 'text-ink')}>
+        {typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
+      </div>
       {note && <div className={cx('mt-1.5 text-[10px] font-medium', accent ? 'text-brand-200' : 'text-muted')}>{note}</div>}
-    </div>
+    </motion.div>
   );
 }
 
-export const StatGrid = ({ children }: { children: ReactNode }) => <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 animate-fade-in">{children}</div>;
+export const StatGrid = ({ children }: { children: ReactNode }) => <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</div>;
 export const CardGrid = ({ children }: { children: ReactNode }) => <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{children}</div>;
 
 /* ─── Empty ───────────────────────────────────────────────────────────────── */
-export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: string }) {
+export function Empty({ title, children, icon, art }: { title: string; children?: ReactNode; icon?: string; art?: ArtName }) {
+  const reduce = useReducedMotion();
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-surface-2 px-8 py-12 text-center animate-fade-in">
-      {icon && <div className="mb-3 text-4xl opacity-40" aria-hidden>{icon}</div>}
+    <motion.div
+      className="rounded-2xl border border-dashed border-line bg-surface-2 px-8 py-12 text-center"
+      initial={reduce ? false : { opacity: 0, scale: 0.985 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.35, ease: EASE }}
+    >
+      {art
+        ? <div className="mx-auto mb-3 w-fit"><Art name={art} size={128} /></div>
+        : icon && <div className="mb-3 text-4xl opacity-40" aria-hidden>{icon}</div>}
       <strong className="block font-display text-lg font-bold text-ink">{title}</strong>
       {children && <div className="mt-2 text-sm text-muted leading-relaxed">{children}</div>}
-    </div>
+    </motion.div>
   );
 }
 
@@ -165,20 +205,34 @@ export function Notice({ children, tone = 'amber', icon }: { children: ReactNode
 
 /* ─── Tabs ────────────────────────────────────────────────────────────────── */
 export function Tabs<T extends string>({ tabs, value, onChange, pill }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void; pill?: boolean }) {
+  const uid = useId();
+  const reduce = useReducedMotion();
+  const spring = { type: 'spring', stiffness: 380, damping: 32 } as const;
+
   if (pill) {
     return (
       <div role="tablist" className="mb-5 flex flex-wrap gap-2">
         {tabs.map(t => (
-          <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={value === t.id}
+            onClick={() => onChange(t.id)}
             className={cx(
-              'flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all duration-150',
-              value === t.id
-                ? 'bg-brand-900 text-cream-50 shadow-sm'
-                : 'bg-surface-2 text-muted hover:bg-brand-50 hover:text-brand-900'
-            )}>
-            {t.label}
+              'relative flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors duration-150',
+              value === t.id ? 'text-cream-50' : 'bg-surface-2 text-muted hover:bg-brand-50 hover:text-brand-900',
+            )}
+          >
+            {value === t.id && (
+              <motion.span
+                layoutId={`${uid}-pill`}
+                className="absolute inset-0 rounded-full bg-brand-900 shadow-sm"
+                transition={reduce ? { duration: 0 } : spring}
+              />
+            )}
+            <span className="relative z-10">{t.label}</span>
             {t.count !== undefined && (
-              <span className={cx('rounded-full px-1.5 py-0.5 text-[9px] font-bold', value === t.id ? 'bg-brand-700 text-cream-50' : 'bg-line text-muted')}>
+              <span className={cx('relative z-10 rounded-full px-1.5 py-0.5 text-[9px] font-bold', value === t.id ? 'bg-brand-700 text-cream-50' : 'bg-line text-muted')}>
                 {t.count}
               </span>
             )}
@@ -192,12 +246,17 @@ export function Tabs<T extends string>({ tabs, value, onChange, pill }: { tabs: 
       {tabs.map(t => (
         <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
           className={cx(
-            'relative flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold transition-all duration-150',
-            value === t.id
-              ? 'text-brand-900 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-gold-500 after:rounded-full'
-              : 'text-muted hover:text-brand-800'
+            'relative flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold transition-colors duration-150',
+            value === t.id ? 'text-brand-900' : 'text-muted hover:text-brand-800'
           )}>
           {t.label}
+          {value === t.id && (
+            <motion.span
+              layoutId={`${uid}-underline`}
+              className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-gold-500"
+              transition={reduce ? { duration: 0 } : spring}
+            />
+          )}
           {t.count !== undefined && (
             <span className={cx('rounded-full px-1.5 py-0.5 text-[9px] font-bold', value === t.id ? 'bg-brand-100 text-brand-900' : 'bg-surface-2 text-muted')}>
               {t.count}
@@ -212,11 +271,22 @@ export function Tabs<T extends string>({ tabs, value, onChange, pill }: { tabs: 
 /* ─── Modal ───────────────────────────────────────────────────────────────── */
 export function Modal({ title, onClose, children, wide, subtitle }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; subtitle?: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const [closing, setClosing] = useState(false);
+  const reduce = useReducedMotion();
+
+  // Close requests play the exit spring before unmounting, so dialogs never blink out.
+  const requestClose = () => setClosing(true);
+  useEffect(() => {
+    if (!closing) return;
+    const t = setTimeout(onClose, reduce ? 0 : 170);
+    return () => clearTimeout(t);
+  }, [closing, onClose, reduce]);
+
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('input,select,textarea,button:not([data-close])')?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') requestClose();
       if (e.key === 'Tab' && box.current) {
         const f = [...box.current.querySelectorAll<HTMLElement>('input,select,textarea,button,a[href]')].filter(el => !el.hasAttribute('disabled'));
         if (!f.length) return;
@@ -230,23 +300,36 @@ export function Modal({ title, onClose, children, wide, subtitle }: { title: str
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-brand-950/60 p-4 backdrop-blur-sm animate-fade-in"
-      onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={title}
-        className={cx('max-h-[90vh] w-full overflow-auto rounded-2xl bg-surface shadow-2xl animate-slide-up', wide ? 'max-w-2xl' : 'max-w-lg')}>
+    <motion.div
+      className="fixed inset-0 z-40 grid place-items-center bg-brand-950/60 p-4 backdrop-blur-sm"
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: closing ? 0 : 1 }}
+      transition={{ duration: reduce ? 0 : 0.18, ease: EASE }}
+      onMouseDown={e => { if (e.target === e.currentTarget) requestClose(); }}
+    >
+      <motion.div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={cx('max-h-[90vh] w-full overflow-auto rounded-2xl bg-surface shadow-2xl', wide ? 'max-w-2xl' : 'max-w-lg')}
+        initial={reduce ? false : { opacity: 0, scale: 0.965, y: 10 }}
+        animate={closing ? { opacity: 0, scale: 0.98, y: 4 } : { opacity: 1, scale: 1, y: 0 }}
+        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30, mass: 0.7 }}
+      >
         <div className="flex items-start justify-between border-b border-line px-6 py-4">
           <div>
             <h2 className="font-display text-xl font-bold text-ink">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
           </div>
-          <button data-close aria-label="Close dialog" onClick={onClose}
-            className="ml-4 grid h-8 w-8 flex-none place-items-center rounded-xl border border-line text-muted hover:bg-surface-2 transition-colors">
+          <button data-close aria-label="Close dialog" onClick={requestClose}
+            className="ml-4 grid h-8 w-8 flex-none place-items-center rounded-xl border border-line text-muted transition-colors hover:bg-surface-2">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
         <div className="p-6">{children}</div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -342,7 +425,7 @@ export function QuickAction({ icon, label, onClick, disabled, variant = 'seconda
   return (
     <button onClick={onClick} disabled={disabled}
       className={cx(
-        'flex flex-col items-center gap-1.5 rounded-2xl border p-4 text-center transition-all duration-150',
+        'flex flex-col items-center gap-1.5 rounded-2xl border p-4 text-center transition-[transform,box-shadow,border-color] duration-150',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'primary' ? 'border-brand-700 bg-brand-900 text-cream-50 hover:bg-brand-800' :
         variant === 'gold'    ? 'border-gold-500 bg-gold-50 text-gold-700 hover:bg-gold-100' :

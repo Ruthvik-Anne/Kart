@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import { useKart } from '@/mock/StoreProvider';
 import { QrCode } from '@/components/QrCode';
 import { downloadQrPng } from '@/lib/qr';
-import { Badge, Button, Card, CardGrid, Empty, Field, inputCls, kc, Modal, PageHead, Tabs, when } from '@/components/ui';
+import { Badge, Button, Card, Empty, Field, inputCls, kc, Modal, PageHead, Tabs, when } from '@/components/ui';
 import { ItemImage } from '@/components/ItemImage';
+import { Art } from '@/components/Icon3D';
+import { Stagger, StaggerItem } from '@/components/motion';
 
 type Tab = 'discover' | 'tickets' | 'hosting';
 const toLocal = (ms: number) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -50,16 +52,26 @@ export default function Events() {
   return (
     <>
       <PageHead kicker="WHAT'S HAPPENING" title="Campus events" sub="Discover clubs, workshops and memorable nights." action={<Button onClick={() => setHost(true)}>+ Host an event</Button>} />
-      
+
+      {tab === 'discover' && (
+        <div className="mb-5 flex items-center gap-3 rounded-2xl border border-gold-100 bg-gold-50 px-4 py-3">
+          <Art name="party" size={44} className="flex-none" />
+          <p className="text-[11px] leading-snug text-gold-700">
+            <b>Every ticket is a QR pass in your wallet.</b> Paid events are charged in KC and refunded to your wallet if the organiser cancels.
+          </p>
+        </div>
+      )}
+
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'discover', label: 'Discover' }, { id: 'tickets', label: `My tickets (${tickets.length})` }, { id: 'hosting', label: `Hosting (${hosting.length})` }]} />
       
-      {tab === 'discover' && (approved.length === 0 ? <Empty icon="🎉" title="No upcoming events" /> : (
-        <CardGrid>
+      {tab === 'discover' && (approved.length === 0 ? <Empty art="party" title="No upcoming events" /> : (
+        <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {approved.map(e => {
             const left = k.seatsLeft(e), has = tickets.some(t => t.eventId === e.id), mine = e.hostId === me.id;
             const affordable = e.price <= 0 || k.balance(me.id) >= e.price;
             return (
-              <article key={e.id} className="group overflow-hidden rounded-2xl border border-line bg-surface hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <StaggerItem key={e.id} className="h-full">
+              <article className="group h-full overflow-hidden rounded-2xl border border-line bg-surface transition-[transform,box-shadow] duration-200 hover:shadow-md hover:-translate-y-0.5">
                 <ItemImage name={e.name} type="event" className="h-32 w-full transition-transform duration-500 group-hover:scale-105" icon={e.icon} />
                 <div className="p-4">
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">{k.user(e.hostId)?.name} · {when(e.date)}</div>
@@ -88,17 +100,19 @@ export default function Events() {
                   )}
                 </div>
               </article>
+              </StaggerItem>
             );
           })}
-        </CardGrid>
+        </Stagger>
       ))}
 
       {tab === 'tickets' && (tickets.length === 0 ? <Empty icon="🎟️" title="No tickets yet">Register for an event to see it here.</Empty> : (
-        <CardGrid>{tickets.map(t => {
+        <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{tickets.map(t => {
           const e = k.db.events.find(x => x.id === t.eventId);
           if (!e) return null;
           return (
-            <Card key={t.id} className="text-center">
+            <StaggerItem key={t.id}>
+            <Card className="text-center">
               <div className="mx-auto w-16 h-16 rounded-full overflow-hidden mb-3 border-2 border-brand-100">
                 <ItemImage name={e.name} type="event" className="w-full h-full" icon={e.icon} />
               </div>
@@ -107,8 +121,9 @@ export default function Events() {
               <TicketPass ticketId={t.id} code={t.code} eventName={e.name} />
               <p className="mt-1.5 text-[10px] text-muted">Show this QR or read out the code at the door</p>
             </Card>
+            </StaggerItem>
           );
-        })}</CardGrid>
+        })}</Stagger>
       ))}
 
       {tab === 'hosting' && (hosting.length === 0 ? <Empty icon="🎤" title="You aren't hosting anything">Submit an event for the campus admin to approve.</Empty> : (

@@ -2,12 +2,15 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { canVisit, homeFor, navFor, type NavItem, type Role } from '@/rbac/policy';
 import { useKart } from '@/mock/StoreProvider';
 import { useCart } from '@/components/CartProvider';
 import { Button, Empty, cx, kc } from '@/components/ui';
 import { ItemImage } from '@/components/ItemImage';
 import { GlobalSearch } from '@/components/GlobalSearch';
+import { Icon3D, navArt, type Icon3DName } from '@/components/Icon3D';
+import { Bump, PageTransition } from '@/components/motion';
 
 const ROLE_LABEL: Record<Role, string> = {
   student: 'Student',
@@ -33,6 +36,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const cart = useCart();
+  const reduce = useReducedMotion();
 
   useEffect(() => { if (ready && !me) router.replace('/login'); }, [ready, me, router]);
   useEffect(() => setOpen(false), [path]);
@@ -75,28 +79,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Thumb-zone navigation for phones. Five destinations at most; everything else lives in the drawer.
   const student = me.roles.includes('student');
   const vendor = me.roles.includes('vendor');
-  const tabs = student
+  const tabs: { href: string; label: string; art?: Icon3DName; icon: string; badge: number }[] = student
     ? [
-        { href: '/dashboard', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V21H15v-7H9v7H4a1 1 0 0 1-1-1z', badge: 0 },
-        { href: '/food', label: 'Food', icon: 'M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-1.5 2-2 4-2 6s.5 3 2 3v9', badge: cart.count },
-        { href: '/tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9', badge: 0 },
-        { href: '/marketplace', label: 'Market', icon: 'M3 7h18l-2 13H5L3 7zM8 7a4 4 0 0 1 8 0', badge: 0 },
-        { href: '/wallet', label: 'Wallet', icon: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm14 5h2', badge: 0 },
+        { href: '/dashboard', label: 'Home', art: 'home', icon: 'M3 10.5 12 3l9 7.5V21H15v-7H9v7H4a1 1 0 0 1-1-1z', badge: 0 },
+        { href: '/food', label: 'Food', art: 'food', icon: 'M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-1.5 2-2 4-2 6s.5 3 2 3v9', badge: cart.count },
+        { href: '/tasks', label: 'Tasks', art: 'task', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9', badge: 0 },
+        { href: '/marketplace', label: 'Market', art: 'market', icon: 'M3 7h18l-2 13H5L3 7zM8 7a4 4 0 0 1 8 0', badge: 0 },
+        { href: '/wallet', label: 'Wallet', art: 'wallet', icon: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm14 5h2', badge: 0 },
       ]
     : vendor
       ? [
-          { href: '/vendor', label: 'Console', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', badge: 0 },
-          { href: '/vendor/queue', label: 'Queue', icon: 'M4 6h16M4 12h16M4 18h10', badge: 0 },
-          { href: '/vendor/menu', label: 'Menu', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5', badge: 0 },
-          { href: '/messages', label: 'Inbox', icon: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', badge: unread },
-          { href: '/vendor/settlements', label: 'Earnings', icon: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm14 5h2', badge: 0 },
+          { href: '/vendor', label: 'Console', art: 'store', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', badge: 0 },
+          { href: '/vendor/queue', label: 'Queue', art: 'clock', icon: 'M4 6h16M4 12h16M4 18h10', badge: 0 },
+          { href: '/vendor/menu', label: 'Menu', art: 'food', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5', badge: 0 },
+          { href: '/messages', label: 'Inbox', art: 'bell', icon: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', badge: unread },
+          { href: '/vendor/settlements', label: 'Earnings', art: 'cash', icon: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm14 5h2', badge: 0 },
         ]
       : [
-          { href: '/admin', label: 'Overview', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', badge: 0 },
-          { href: '/admin/verification', label: 'Verify', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9', badge: 0 },
-          { href: '/admin/events', label: 'Events', icon: 'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16', badge: 0 },
-          { href: '/messages', label: 'Inbox', icon: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', badge: unread },
-          { href: '/admin/reports', label: 'Reports', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2', badge: 0 },
+          { href: '/admin', label: 'Overview', art: 'chart', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', badge: 0 },
+          { href: '/admin/verification', label: 'Verify', art: 'graduation', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9', badge: 0 },
+          { href: '/admin/events', label: 'Events', art: 'calendar', icon: 'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16', badge: 0 },
+          { href: '/messages', label: 'Inbox', art: 'bell', icon: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', badge: unread },
+          { href: '/admin/reports', label: 'Reports', art: 'chart', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2', badge: 0 },
         ];
 
   return (
@@ -167,13 +171,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
                         href={item.href}
                         aria-current={active ? 'page' : undefined}
                         className={cx(
-                          'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[12px] font-semibold transition-all duration-150',
+                          'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[12px] font-semibold transition-colors duration-150',
                           active
                             ? 'bg-gold-500 text-brand-950 shadow-sm font-bold'
                             : 'text-cream-200 hover:bg-brand-800 hover:text-cream-50',
                         )}
                       >
-                        <span className="w-5 text-center text-sm flex-none" aria-hidden>{item.icon}</span>
+                        <span className="grid w-5 flex-none place-items-center" aria-hidden>
+                          {navArt(item.href)
+                            ? <Icon3D name={navArt(item.href)!} size={17} />
+                            : <span className="text-sm">{item.icon}</span>}
+                        </span>
                         <span className="truncate">{item.label}</span>
                         {item.href === '/messages' && unread > 0 && (
                           <span className="ml-auto rounded-full bg-gold-500 px-1.5 py-0.5 text-[9px] font-bold text-brand-950">
@@ -297,14 +305,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 aria-label={cart.count ? `Open cart, ${cart.count} items` : 'Open cart'}
                 className="relative grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-surface-2"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                </svg>
+                <Icon3D name="cart" size={18} />
                 {cart.count > 0 && (
-                  <sup className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-500 px-1 text-[9px] font-extrabold text-brand-950">
+                  <Bump value={cart.count} className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-500 px-1 text-[9px] font-extrabold text-brand-950">
                     {cart.count > 9 ? '9+' : cart.count}
-                  </sup>
+                  </Bump>
                 )}
               </button>
             )}
@@ -315,13 +320,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
               className="relative grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface transition-colors hover:bg-surface-2"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
+              <Icon3D name="bell" size={18} />
               {unread > 0 && (
-                <sup className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-500 px-1 text-[9px] font-extrabold text-brand-950">
+                <Bump value={unread} className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-500 px-1 text-[9px] font-extrabold text-brand-950">
                   {unread > 9 ? '9+' : unread}
-                </sup>
+                </Bump>
               )}
             </Link>
 
@@ -350,13 +353,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Page content */}
-        <main id="kart-main" key={path} className="flex-1 mx-auto w-full max-w-[1500px] px-4 pb-24 pt-6 md:px-10 md:pb-16 md:pt-8 animate-fade-in">
-          {allowed ? children : (
-            <Empty icon="🔒" title="Access denied">
-              <p>Your role ({role}) can&apos;t open this area.</p>
-              <Link className="mt-3 inline-block font-bold text-brand-800 underline" href={homeFor(me)}>Go to your home</Link>
-            </Empty>
-          )}
+        <main id="kart-main" key={path} className="flex-1 mx-auto w-full max-w-[1500px] px-4 pb-24 pt-6 md:px-10 md:pb-16 md:pt-8">
+          <PageTransition>
+            {allowed ? children : (
+              <Empty icon="🔒" title="Access denied">
+                <p>Your role ({role}) can&apos;t open this area.</p>
+                <Link className="mt-3 inline-block font-bold text-brand-800 underline" href={homeFor(me)}>Go to your home</Link>
+              </Empty>
+            )}
+          </PageTransition>
         </main>
       </div>
 
@@ -378,16 +383,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   active ? 'text-brand-900' : 'text-muted hover:text-brand-800',
                 )}
               >
-                <span className={cx('grid h-7 w-10 place-items-center rounded-lg transition-colors', active && 'bg-brand-50')}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d={t.icon} />
-                  </svg>
+                <span className="relative grid h-7 w-10 place-items-center rounded-lg">
+                  {active && (
+                    <motion.span
+                      layoutId="tab-active"
+                      className="absolute inset-0 rounded-lg bg-brand-50"
+                      transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {t.art
+                      ? <Icon3D name={t.art} size={20} className={active ? '' : 'opacity-80'} />
+                      : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d={t.icon} />
+                        </svg>
+                      )}
+                  </span>
                 </span>
                 {t.label}
                 {t.badge > 0 && (
-                  <sup className="absolute right-[22%] top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-gold-500 px-1 text-[8px] font-extrabold text-brand-950">
+                  <Bump value={t.badge} className="absolute right-[22%] top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-gold-500 px-1 text-[8px] font-extrabold text-brand-950">
                     {t.badge > 9 ? '9+' : t.badge}
-                  </sup>
+                  </Bump>
                 )}
               </Link>
             );

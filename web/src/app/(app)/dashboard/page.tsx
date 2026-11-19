@@ -3,18 +3,20 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useKart } from '@/mock/StoreProvider';
 import { TaskCard } from '@/components/TaskCard';
-import { Badge, Card, Empty, kc, PageHead, Stat, StatGrid, when, cx } from '@/components/ui';
+import { Badge, Card, Empty, kc, PageHead, Stat, StatGrid, when } from '@/components/ui';
+import { Art, type ArtName } from '@/components/Icon3D';
+import { AnimatedNumber, Lift, Stagger, StaggerItem } from '@/components/motion';
 
-const MODULES = [
-  { href: '/food',        icon: '🍽️', title: 'Food & Canteen',      sub: 'Order for pickup',         color: 'from-brand-800 to-brand-700' },
-  { href: '/xerox',       icon: '🖨️', title: 'Xerox & Print',        sub: 'Documents made easy',      color: 'from-brand-700 to-brand-600' },
-  { href: '/shop',        icon: '📐', title: 'Supplies & Merch',      sub: 'Everything for class',     color: 'from-brand-600 to-brand-500' },
-  { href: '/tasks',       icon: '⚡', title: 'Task Board',            sub: 'Earn KC and get help',     color: 'from-gold-600 to-gold-500'   },
-  { href: '/services',    icon: '✦',  title: 'Student Services',      sub: 'Skills from peers',        color: 'from-brand-900 to-brand-800' },
-  { href: '/marketplace', icon: '⇄',  title: 'Buy / Sell / Rent',     sub: 'Campus-to-campus',         color: 'from-gold-700 to-gold-600'   },
-  { href: '/events',      icon: '◇',  title: 'Events',                sub: 'See what\'s on',           color: 'from-brand-800 to-brand-700' },
-  { href: '/wallet',      icon: '◉',  title: 'KC Wallet',             sub: 'Balance and history',      color: 'from-brand-700 to-brand-600' },
-] as const;
+const MODULES: { href: string; art: ArtName; title: string; sub: string }[] = [
+  { href: '/food',        art: 'food',        title: 'Food & Canteen',   sub: 'Order for pickup' },
+  { href: '/xerox',       art: 'printing',    title: 'Xerox & Print',    sub: 'Documents made easy' },
+  { href: '/shop',        art: 'books',       title: 'Supplies & Merch', sub: 'Everything for class' },
+  { href: '/tasks',       art: 'checklist',   title: 'Task Board',       sub: 'Earn KC and get help' },
+  { href: '/services',    art: 'handshake',   title: 'Student Services', sub: 'Skills from peers' },
+  { href: '/marketplace', art: 'shop',        title: 'Buy / Sell / Rent', sub: 'Campus-to-campus' },
+  { href: '/events',      art: 'party',       title: 'Events',           sub: 'See what\'s on' },
+  { href: '/wallet',      art: 'wallet',      title: 'KC Wallet',        sub: 'Balance and history' },
+];
 
 export default function Dashboard() {
   const { k, me } = useKart();
@@ -38,7 +40,8 @@ export default function Dashboard() {
   return (
     <>
       {/* Hero greeting */}
-      <div className="mb-7 animate-fade-in">
+      <div className="relative mb-7 animate-fade-in">
+        <Art name="welcome" size={128} className="pointer-events-none absolute -top-8 right-0 hidden select-none lg:block" />
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[2px] text-gold-600">
           <span className="h-px w-4 bg-gold-500 inline-block" />
           {todayDate}
@@ -94,45 +97,44 @@ export default function Dashboard() {
       <StatGrid>
         <Stat
           label="Wallet"
-          value={kc(k.balance(me.id))}
+          value={<><AnimatedNumber value={k.balance(me.id)} /> KC</>}
           note="Demo credits"
-          icon="◉"
+          art="card"
           accent
         />
-        <Stat label="Active orders" value={active.length} note={`${orders.length} total`} icon="◫" />
-        <Stat label="My tasks" value={myTasks.length} note={`${working.length} in progress`} icon="⚡" />
+        <Stat label="Active orders" value={active.length} note={`${orders.length} total`} art="foodDelivery" />
+        <Stat label="My tasks" value={myTasks.length} note={`${working.length} in progress`} art="checklist" />
         <Stat
           label="Unread"
           value={k.db.notifications.filter(n => n.userId === me.id && !n.read).length}
           note="notifications"
-          icon="🔔"
+          art="speaker"
         />
       </StatGrid>
 
       {/* Quick access grid */}
       <section aria-label="Quick access" className="mb-8">
         <h2 className="mb-3 font-display text-lg font-bold text-ink">Quick access</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {MODULES.map(({ href, icon, title, sub, color }) => (
-            <Link
-              key={href}
-              href={href}
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md sm:col-span-1 lg:col-span-1"
-            >
-              <div className={cx(
-                'grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br text-2xl shadow-sm',
-                'transition-transform duration-200 group-hover:scale-110',
-                color,
-              )} aria-hidden>
-                {icon}
-              </div>
-              <div>
-                <div className="text-[11px] font-bold text-ink leading-tight">{title}</div>
-                <div className="text-[9px] text-muted leading-snug mt-0.5">{sub}</div>
-              </div>
-            </Link>
+        <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          {MODULES.map(({ href, art, title, sub }) => (
+            <StaggerItem key={href} className="h-full">
+              <Lift className="h-full">
+                <Link
+                  href={href}
+                  className="group flex h-full flex-col items-center gap-2 rounded-2xl border border-line bg-surface p-4 text-center transition-[border-color,box-shadow] duration-200 hover:border-brand-200 hover:shadow-md"
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50/70 transition-transform duration-200 group-hover:scale-110">
+                    <Art name={art} size={38} />
+                  </span>
+                  <div>
+                    <div className="text-[11px] font-bold text-ink leading-tight">{title}</div>
+                    <div className="text-[9px] text-muted leading-snug mt-0.5">{sub}</div>
+                  </div>
+                </Link>
+              </Lift>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">

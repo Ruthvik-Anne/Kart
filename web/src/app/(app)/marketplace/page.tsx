@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { useKart } from '@/mock/StoreProvider';
-import { Badge, Button, CardGrid, Empty, Field, inputCls, kc, Modal, PageHead, Tabs, cx } from '@/components/ui';
+import { Badge, Button, Empty, Field, inputCls, kc, Modal, PageHead, Tabs, cx } from '@/components/ui';
 import { ItemImage } from '@/components/ItemImage';
+import { Art } from '@/components/Icon3D';
+import { Stagger, StaggerItem } from '@/components/motion';
 
 type Tab = 'browse' | 'mine';
 
@@ -59,6 +61,24 @@ export default function Marketplace() {
         ]}
       />
 
+      {tab === 'browse' && (
+        <div className="mb-5 grid gap-3 rounded-2xl border border-line bg-surface-2 p-3 sm:grid-cols-3">
+          {([
+            ['checklist', 'List in a minute', 'Photos, price and a pickup point — that is all a buyer needs.'],
+            ['handshake', 'Meet on campus', 'Escrow holds the KC until you both confirm the handover.'],
+            ['wallet', 'No cash needed', 'Pay from your campus wallet; disputes are handled by campus admins.'],
+          ] as const).map(([art, title, copy]) => (
+            <div key={title} className="flex items-start gap-2.5">
+              <Art name={art} size={40} className="mt-0.5 flex-none" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-ink">{title}</p>
+                <p className="text-[10px] leading-snug text-muted">{copy}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {tab === 'browse' ? (
         <>
           {/* Search + intent filters */}
@@ -100,14 +120,15 @@ export default function Marketplace() {
           </div>
 
           {browse.length === 0
-            ? <Empty icon="🏪" title="Nothing listed right now">Be the first to list something for sale or rent.</Empty>
+            ? <Empty art="empty" title="Nothing listed right now">Be the first to list something for sale or rent.</Empty>
             : (
-              <CardGrid>
+              <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {browse.map(l => {
                   const seller = k.user(l.sellerId);
                   const handovers = k.db.listings.filter(x => x.sellerId === l.sellerId && x.status === 'sold').length;
                   return (
-                  <article key={l.id} className="group overflow-hidden rounded-2xl border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200">
+                  <StaggerItem key={l.id} className="h-full">
+                  <article className="group h-full overflow-hidden rounded-2xl border border-line bg-surface transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200">
                     {/* Image area */}
                     <ItemImage name={l.name} type="listing" className="h-40 w-full transition-transform duration-500 group-hover:scale-105" icon={l.icon} />
                     <div className="p-4">
@@ -165,9 +186,10 @@ export default function Marketplace() {
                       </div>
                     </div>
                   </article>
+                  </StaggerItem>
                   );
                 })}
-              </CardGrid>
+              </Stagger>
             )}
         </>
       ) : (

@@ -1,6 +1,7 @@
 'use client';
 // Holds the mock backend in React state, persists it to localStorage, and exposes the demo session.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kart, seed, type Db, type Result } from './db';
 import type { User } from '@/rbac/policy';
 import { ACTIONS } from '@/server/service';
@@ -36,6 +37,7 @@ export function useKart(): Ctx {
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const reduce = useReducedMotion();
   const kart = useRef<Kart>(null as unknown as Kart);
   if (!kart.current) kart.current = new Kart(seed());
   const [ready, setReady] = useState(false);
@@ -179,9 +181,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreCtx.Provider value={value}>
       {children}
       <div aria-live="polite" className="fixed inset-x-3 bottom-20 z-50 grid gap-2 md:inset-x-auto md:bottom-5 md:right-5 md:w-auto">
-        {toasts.map(t => (
-          <div key={t.id} role="status" className={`rounded-xl px-4 py-3 text-xs font-bold text-white shadow-lg ${t.tone === 'error' ? 'bg-red-700' : 'bg-brand-900'}`}>{t.text}</div>
-        ))}
+        <AnimatePresence initial={false}>
+          {toasts.map(t => (
+            <motion.div
+              key={t.id}
+              role="status"
+              layout={!reduce}
+              initial={reduce ? false : { opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
+              transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 30 }}
+              className={`rounded-xl px-4 py-3 text-xs font-bold text-white shadow-lg ${t.tone === 'error' ? 'bg-red-700' : 'bg-brand-900'}`}
+            >
+              {t.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </StoreCtx.Provider>
   );

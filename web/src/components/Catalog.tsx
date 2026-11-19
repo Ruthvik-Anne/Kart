@@ -1,24 +1,31 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useKart } from '@/mock/StoreProvider';
 import { useCart } from '@/components/CartProvider';
 import { StarRating } from '@/components/StarRating';
-import { Badge, Button, CardGrid, Empty, PageHead, inputCls, kc, Tabs, cx } from '@/components/ui';
+import { Badge, Button, Empty, PageHead, inputCls, kc, Tabs, cx } from '@/components/ui';
 import { ItemImage } from '@/components/ItemImage';
+import { Art } from '@/components/Icon3D';
+import { Stagger, StaggerItem } from '@/components/motion';
 
 export function WishButton({ productId, large }: { productId: string; large?: boolean }) {
   const { k, me, act } = useKart();
+  const reduce = useReducedMotion();
   if (!me) return null;
   const on = k.isWished(me.id, productId);
   return (
-    <button
+    <motion.button
       type="button"
       aria-pressed={on}
       aria-label={on ? 'Remove from wishlist' : 'Save to wishlist'}
+      whileTap={reduce ? undefined : { scale: 0.82 }}
+      animate={reduce || !on ? undefined : { scale: [1, 1.22, 1] }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
       onClick={() => act(kart => kart.toggleWishlist(me, productId), on ? 'Removed from wishlist' : 'Saved ♥')}
       className={cx(
-        'grid place-items-center rounded-xl border transition-all duration-150',
+        'grid place-items-center rounded-xl border transition-colors duration-150',
         large ? 'h-10 w-10 text-xl' : 'h-8 w-8 text-base',
         on
           ? 'border-red-300 bg-red-50 text-red-500 hover:bg-red-100'
@@ -26,7 +33,7 @@ export function WishButton({ productId, large }: { productId: string; large?: bo
       )}
     >
       {on ? '♥' : '♡'}
-    </button>
+    </motion.button>
   );
 }
 
@@ -109,7 +116,7 @@ export function Catalog({ category, kicker, title, sub }: { category: 'food' | '
               vegOnly ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-line bg-surface text-muted hover:border-brand-200',
             )}
           >
-            <span aria-hidden className="grid h-3 w-3 place-items-center rounded-[3px] border-2 border-success-700"><span className="h-1 w-1 rounded-full bg-success-700" /></span>
+            <span aria-hidden className="grid h-3.5 w-3.5 place-items-center rounded-[2px] border-[1.5px] border-success-700 p-[2px]"><span className="h-full w-full rounded-full bg-success-700" /></span>
             Veg only
           </button>
           <button
@@ -131,7 +138,7 @@ export function Catalog({ category, kicker, title, sub }: { category: 'food' | '
 
       {products.length === 0
         ? (
-          <Empty icon="🔍" title="Nothing matches those filters">
+          <Empty art="search" title="Nothing matches those filters">
             <p>Try a different store or search term{filtering ? ', or clear the filters' : ''}.</p>
             {filtering && (
               <button
@@ -145,7 +152,7 @@ export function Catalog({ category, kicker, title, sub }: { category: 'food' | '
           </Empty>
         )
         : (
-          <CardGrid>
+          <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {products.map(p => {
               const store = k.store(p.storeId)!;
               const inCart = cart.qtyOf(p.id);
@@ -155,7 +162,8 @@ export function Catalog({ category, kicker, title, sub }: { category: 'food' | '
               const discount = p.mrp && p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;
 
               return (
-                <article key={p.id} className="group overflow-hidden rounded-2xl border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200">
+                <StaggerItem key={p.id} className="h-full">
+                  <article className="group h-full overflow-hidden rounded-2xl border border-line bg-surface transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200">
                   {/* Product image area */}
                   <Link
                     href={`/product/${p.id}`}
@@ -192,11 +200,11 @@ export function Catalog({ category, kicker, title, sub }: { category: 'food' | '
                     <h3 className="mt-1 flex items-start gap-1.5 font-display text-base font-bold leading-snug">
                       {p.category === 'food' && p.veg && (
                         <span
-                          className="mt-1 grid h-3.5 w-3.5 flex-none place-items-center rounded-[3px] border-2 border-success-700"
+                          className="mt-1 grid h-3.5 w-3.5 flex-none place-items-center rounded-[2px] border-[1.5px] border-success-700 p-[2px]"
                           title="Vegetarian"
                           aria-label="Vegetarian"
                         >
-                          <span aria-hidden className="h-1 w-1 rounded-full bg-success-700" />
+                          <span aria-hidden className="h-full w-full rounded-full bg-success-700" />
                         </span>
                       )}
                       <Link href={`/product/${p.id}`} className="hover:text-brand-800 transition-colors">{p.name}</Link>
@@ -274,35 +282,44 @@ export function Catalog({ category, kicker, title, sub }: { category: 'food' | '
                     </div>
                   </div>
                 </article>
+                </StaggerItem>
               );
             })}
-          </CardGrid>
+          </Stagger>
         )}
 
       {/* Mobile cart summary: always reachable with a thumb, no hunting for the header icon */}
-      {cart.count > 0 && (
-        <div className="fixed inset-x-0 bottom-[4.5rem] z-20 px-3 md:hidden">
-          <button
-            type="button"
-            onClick={() => cart.setOpen(true)}
-            className="flex w-full items-center gap-3 rounded-2xl bg-brand-900 px-4 py-3 text-left text-cream-50 shadow-xl active:bg-brand-950"
+      <AnimatePresence>
+        {cart.count > 0 && (
+          <motion.div
+            className="fixed inset-x-0 bottom-[4.5rem] z-20 px-3 md:hidden"
+            initial={{ y: 90, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 90, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gold-500 text-sm font-extrabold text-brand-950" aria-hidden>
-              {cart.count}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-bold">
-                {cart.count} {cart.count === 1 ? 'item' : 'items'} in cart
+            <button
+              type="button"
+              onClick={() => cart.setOpen(true)}
+              className="flex w-full items-center gap-3 rounded-2xl bg-brand-900 px-4 py-3 text-left text-cream-50 shadow-xl active:bg-brand-950"
+            >
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-gold-500 text-sm font-extrabold text-brand-950" aria-hidden>
+                {cart.count}
               </span>
-              <span className="block text-[10px] text-cream-200">Pickup from campus stores</span>
-            </span>
-            <span className="text-sm font-extrabold">{kc(cartTotal)}</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-        </div>
-      )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold">
+                  {cart.count} {cart.count === 1 ? 'item' : 'items'} in cart
+                </span>
+                <span className="block text-[10px] text-cream-200">Pickup from campus stores</span>
+              </span>
+              <span className="text-sm font-extrabold">{kc(cartTotal)}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

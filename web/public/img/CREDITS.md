@@ -26,4 +26,17 @@ product and event photos are from Unsplash under the Unsplash License.
 
 Images were resized to max 900 px and re-encoded at quality 78.
 
+## Icons and illustrations
+
+`public/icons/*.png` and `public/art/*.webp` are from [Icons8](https://icons8.com), downloaded
+through the Icons8 MCP server on the free plan (PNG and standard-size illustration PNG).
+
+| Set | Used for | Icons8 style |
+|---|---|---|
+| Colourful UI glyphs | sidebar, mobile tab bar, dashboard | Fluent (Windows 11 Color) |
+| 3D scenes | quick access, empty states, login, trust strips | 3D Fluency |
+
+They are self-hosted, so the app never calls icons8.com at runtime. Illustration files were
+converted to WebP at 512 px (about 270 KB for the whole set).
+
 User avatars are generated locally from initials; no photo service is contacted.

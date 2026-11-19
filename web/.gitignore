@@ -5,6 +5,8 @@ next-env.d.ts
 *.png
 # Campus branding shipped with the app (screenshots stay ignored above).
 !public/college/*.png
+# Icons8 UI glyphs used by the app, self-hosted so no CDN call is made at runtime.
+!public/icons/*.png
 .env
 .env.local
 .env.*.local

@@ -42,7 +42,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
             {store.name}{store.open ? '' : ' · closed'}
             {p.category === 'food' && p.veg && (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[9px] font-bold text-brand-800" aria-label="Vegetarian">
-                <span aria-hidden className="grid h-3 w-3 place-items-center rounded-[3px] border-2 border-success-700"><span className="h-1 w-1 rounded-full bg-success-700" /></span>
+                <span aria-hidden className="grid h-3.5 w-3.5 place-items-center rounded-[2px] border-[1.5px] border-success-700 p-[2px]"><span className="h-full w-full rounded-full bg-success-700" /></span>
                 Veg
               </span>
             )}

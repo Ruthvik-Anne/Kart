@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cx } from './ui';
 
 type Kind = 'product' | 'store' | 'user' | 'task' | 'listing' | 'event' | 'hero';
@@ -89,7 +89,10 @@ export function ItemImage({
   name: string; type: Kind; className?: string; icon?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const src = getImageUrl(name, type);
+
+  useEffect(() => { setLoaded(false); }, [src]);
 
   if (type === 'user') {
     return (
@@ -111,9 +114,13 @@ export function ItemImage({
         <img
           src={src}
           alt={name}
-          className="absolute inset-0 h-full w-full object-cover"
+          className={cx(
+            'absolute inset-0 h-full w-full object-cover transition-opacity duration-300',
+            loaded ? 'opacity-100' : 'opacity-0',
+          )}
           loading="lazy"
           decoding="async"
+          onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
         />
       ) : (
