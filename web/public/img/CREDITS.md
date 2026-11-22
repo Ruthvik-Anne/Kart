@@ -8,7 +8,7 @@ product and event photos are from Unsplash under the Unsplash License.
 |---|---|---|---|
 | `dosa.jpg` | Masala dosa | Wikimedia Commons | CC BY-SA 4.0, Gannu03 |
 | `rice-bowl.jpg` | Paneer curry | Unsplash (`photo-1631452180519-c014fe946bc7`) | Unsplash License |
-| `sandwich.jpg` | Vegetable sandwich | Wikimedia Commons | CC BY-SA 4.0, Ganesh Mohan T |
+| `sandwich.jpg` | Grilled sandwich | Unsplash (`photo-1528735602780-2552fd46c7af`) | Unsplash License |
 | `cold-coffee.jpg` | Iced coffee | Unsplash (`photo-1517701550927-30cf4ba1dba5`) | Unsplash License |
 | `canteen.jpg` | Canteen interior | Unsplash (`photo-1555396273-367ea4eb4db5`) | Unsplash License |
 | `green-canteen.jpg` | Salad bowl | Unsplash (`photo-1512621776951-a57141f2eefd`) | Unsplash License |
