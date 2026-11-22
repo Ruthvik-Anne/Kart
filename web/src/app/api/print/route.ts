@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@/server/auth';
-import { lockedState, saveState, transaction } from '@/server/database';
+import { optimistic } from '@/server/database';
+import { sameOrigin } from '@/server/http';
 import { cleanAttachments, MAX_FILES, MAX_FILE_BYTES, type Attachment } from '@/lib/attachments';
 import { Kart } from '@/mock/db';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const origin = req.headers.get('origin');
-  if (origin && origin !== req.nextUrl.origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  if (!sameOrigin(req)) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   if (Number(req.headers.get('content-length')) > MAX_FILES * MAX_FILE_BYTES + 100_000) {
@@ -32,8 +32,7 @@ export async function POST(req: NextRequest) {
       fulfillment: form.get('fulfillment') === 'delivery' ? 'delivery' as const : 'pickup' as const,
       deliveryDetails: String(form.get('deliveryDetails') ?? ''),
     };
-    const output = await transaction(async client => {
-      const state = await lockedState(client, user.campusId);
+    const output = await optimistic(user.campusId, async ({ client, state, save }) => {
       const actor = state.users.find(u => u.id === user.id) ?? { ...user };
       if (!state.users.some(u => u.id === actor.id)) state.users.push(actor);
       const kart = new Kart(state);
@@ -46,7 +45,7 @@ export async function POST(req: NextRequest) {
           'INSERT INTO print_files (id, campus_id, order_id, buyer_id, store_id, name, content_type, content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
           [attachments[i].id, user.campusId, result.orderId, user.id, storeId, attachments[i].name, files[i].type || 'application/octet-stream', bytes]);
       }
-      await saveState(client, user.campusId, kart.db);
+      await save(kart.db);
       return result;
     });
     return NextResponse.json(output, { status: output.ok ? 201 : 400 });

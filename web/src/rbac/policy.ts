@@ -138,10 +138,15 @@ export function guardFor(pathname: string): NavItem | undefined {
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
+/**
+ * Allow-list guard: a path is reachable only through a NAV entry this user can see.
+ * Unknown paths are denied rather than falling back to "any signed-in user", so a newly
+ * added page cannot ship unguarded by accident.
+ */
 export function canVisit(user: User | null | undefined, pathname: string): boolean {
   if (!user) return false;
   const entry = guardFor(pathname);
-  return entry ? visible(user, entry) : true; // unknown routes need only a session
+  return entry ? visible(user, entry) : false;
 }
 
 export function homeFor(user: User): string {
