@@ -119,9 +119,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             try {
               const res = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: name, args }) });
               if (res.status === 401) { setServerUser(null); return { ok: false as const, error: 'Your session expired. Please sign in again.' }; }
-              const data = await res.json() as { result?: Result; db?: Db; error?: string };
+              // A rejected write has a JSON result (409 retryable, 429 throttled); a dead
+              // connection or gateway error does not parse at all.
+              const data: { result?: Result; db?: Db; error?: string } = await res.json().catch(() => ({}));
               if (data.db) latest = { db: data.db, user };
-              return data.result ?? { ok: false as const, error: data.error ?? 'Request failed.' };
+              return data.result ?? { ok: false as const, error: data.error ?? (res.ok ? 'Request failed.' : 'Could not reach the server.') };
             } catch { return { ok: false as const, error: 'Could not reach the server.' }; }
           };
         },

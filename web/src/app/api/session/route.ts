@@ -1,5 +1,5 @@
 import { authenticate, currentUser, setSessionCookie, signOut } from '@/server/auth';
-import { body, json, sameOrigin, serverMode } from '@/server/http';
+import { body, json, jsonRequest, sameOrigin, serverMode } from '@/server/http';
 import { pgStore } from '@/server/pgStore';
 import { viewFor } from '@/server/service';
 
@@ -19,7 +19,7 @@ export async function GET() {
 /** POST: sign in with username and password. */
 export async function POST(req: Request) {
   if (!serverMode()) return json({ ok: false, error: 'Server mode is not enabled.' }, 404);
-  if (!sameOrigin(req)) return json({ ok: false, error: 'Bad request.' }, 400);
+  if (!jsonRequest(req) || !sameOrigin(req)) return json({ ok: false, error: 'Bad request.' }, 400);
   const { username, password } = await body(req);
   if (typeof username !== 'string' || typeof password !== 'string') return json({ ok: false, error: 'Enter your username and password.' }, 400);
   const token = await authenticate(username, password, CAMPUS);
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
 /** DELETE: sign out. */
 export async function DELETE(req: Request) {
   if (!serverMode()) return json({ ok: false }, 404);
-  if (!sameOrigin(req)) return json({ ok: false }, 400);
+  if (!jsonRequest(req) || !sameOrigin(req)) return json({ ok: false }, 400);
   await signOut();
   return json({ ok: true });
 }

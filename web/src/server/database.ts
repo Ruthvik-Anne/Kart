@@ -55,12 +55,20 @@ export interface OptimisticContext {
   save: (db?: Db) => Promise<void>;
 }
 
-const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 8;
+
+/** Exponential backoff with jitter, so competing writers do not retry in lockstep. */
+function retryDelay(attempt: number): number {
+  const base = Math.min(5 * 2 ** (attempt - 1), 200);
+  return base + Math.random() * base;
+}
 
 /**
  * Run a state action without holding a row lock. The write only lands if the version read at
  * the start is still current; a losing attempt is replayed against fresh state. Actions are
  * plain functions over the snapshot, so a replay is safe: the conflicting transaction rolled back.
+ * Contention is bounded: after MAX_ATTEMPTS the StateConflict surfaces so the route can answer
+ * 409 (retryable) instead of the client mistaking it for a lost connection.
  */
 export async function optimistic<T>(campusId: string, fn: (ctx: OptimisticContext) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
@@ -71,7 +79,7 @@ export async function optimistic<T>(campusId: string, fn: (ctx: OptimisticContex
       });
     } catch (error) {
       if (!(error instanceof StateConflict) || attempt >= MAX_ATTEMPTS) throw error;
-      await new Promise(resolve => setTimeout(resolve, 4 * attempt * attempt));
+      await new Promise(resolve => setTimeout(resolve, retryDelay(attempt)));
     }
   }
 }
