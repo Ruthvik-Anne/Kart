@@ -3,11 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kart, seed, type Db, type Result } from './db';
+import { DB_KEY, SESSION_KEY, loadCampusDb } from './persist';
 import type { User } from '@/rbac/policy';
 import { ACTIONS } from '@/server/service';
-
-const DB_KEY = 'kart-web-db-v5';
-const SESSION_KEY = 'kart-web-session-v1';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error' }
 
@@ -75,14 +73,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DB_KEY);
-      if (raw) {
-        const db = JSON.parse(raw) as Db;
-        const arrays: (keyof Db)[] = ['users', 'entries', 'tasks', 'listings', 'events', 'tickets', 'vendorApps', 'stores', 'products', 'orders', 'reviews', 'workflows', 'promos', 'promoUses', 'wishlist'];
-        if (arrays.every(key => Array.isArray(db[key]))) kart.current = new Kart(db);
-      }
+      const saved = loadCampusDb(localStorage);
+      if (saved) kart.current = new Kart(saved);
       setSessionId(localStorage.getItem(SESSION_KEY));
-    } catch { /* corrupt saved data: fall back to fresh seed */ }
+    } catch { /* corrupt or blocked storage: fall back to fresh seed */ }
     setReady(true);
   }, []);
 
