@@ -5,7 +5,7 @@ import { emptyState, Kart, type Db, type Result } from '@/mock/db';
 import type { User } from '@/rbac/policy';
 import { jsonRequest, sameOrigin } from '@/server/http';
 import { pgStore } from '@/server/pgStore';
-import { peopleFor } from '@/server/service';
+import { viewFor } from '@/server/service';
 import { rateLimit } from '@/server/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -31,37 +31,6 @@ const ACTIONS = new Set([
   // audit chain
   'anchor', 'tamperDemo',
 ]);
-
-function visibleState(state: Db, user: User): Db {
-  const admin = user.roles.includes('campus_admin') || user.roles.includes('platform_admin');
-  const platform = user.roles.includes('platform_admin');
-  const k = new Kart(state);
-  const ownAccounts = new Set([`USER_WALLET:${user.id}`, `VENDOR_PAYABLE:${user.id}`]);
-  // Delivery jobs are campus-wide: a runner must see the shop, window and drop point before accepting.
-  const deliveryBoard = (o: Db['orders'][number]) =>
-    o.fulfillment === 'delivery' && ['Ready', 'Out for delivery'].includes(o.status);
-  return {
-    ...state,
-    messages: state.messages.filter(m => k.canReadThread(user, m.threadKey)),
-    notifications: state.notifications.filter(n => n.userId === user.id),
-    orders: state.orders.filter(o => admin || o.buyerId === user.id || o.storeId === user.storeId
-      || (user.roles.includes('student') && deliveryBoard(o)))
-      .map(o => o.buyerId === user.id ? o : { ...o, handoverCode: undefined,
-        files: o.storeId === user.storeId ? o.files : undefined }),
-    tickets: state.tickets.filter(t => admin || t.userId === user.id),
-    verifications: state.verifications.filter(v => admin || v.userId === user.id),
-    workflows: state.workflows.filter(w => admin || w.ownerId === user.id),
-    vendorApps: admin ? state.vendorApps : [],
-    audit: admin ? state.audit : [],
-    chain: platform ? state.chain : [],
-    entries: platform ? state.entries : state.entries
-      .filter(e => e.postings.some(p => ownAccounts.has(p.account)))
-      .map(e => ({ ...e, postings: e.postings.map(p => ownAccounts.has(p.account) ? p : { ...p, account: 'COUNTERPARTY' }) })),
-    tasks: state.tasks.map(t => (t.posterId === user.id || t.assigneeId === user.id || admin)
-      ? t : { ...t, attachments: [], milestones: t.milestones.map(m => ({ ...m, deliverables: [] })) }),
-    users: peopleFor(state, user, admin),
-  };
-}
 
 async function ensureState(campusId: string) {
   await database().query(
@@ -91,7 +60,7 @@ export async function GET() {
       const snapshot = await tx.load();
       const { changed } = ensureUser(snapshot, identity);
       if (changed) await tx.save(snapshot);
-      return visibleState(snapshot, identity);
+      return viewFor(snapshot, identity);
     });
     return NextResponse.json({ state }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
@@ -127,15 +96,15 @@ export async function POST(req: NextRequest) {
       if (typeof method !== 'function') throw new Error('Invalid action.');
       const args = input.args as unknown[];
       if (action === 'sendMessage' && Array.isArray(args[3]) && args[3].length) {
-        return { result: { ok: false, error: 'Attachments are unavailable until file storage is connected.' } as Result, state: visibleState(state, actor) };
+        return { result: { ok: false, error: 'Attachments are unavailable until file storage is connected.' } as Result, state: viewFor(state, actor) };
       }
       if (action === 'registerEvent') {
         const event = state.events.find(e => e.id === args[1]);
-        if (event?.price) return { result: { ok: false, error: 'Paid registration is unavailable until payments are connected.' } as Result, state: visibleState(state, actor) };
+        if (event?.price) return { result: { ok: false, error: 'Paid registration is unavailable until payments are connected.' } as Result, state: viewFor(state, actor) };
       }
       const result = (method as (...values: unknown[]) => Result).call(kart, actor, ...args.slice(1));
       if (result.ok) await tx.save(kart.db);
-      return { result, state: visibleState(kart.db, actor) };
+      return { result, state: viewFor(kart.db, actor) };
     });
     return NextResponse.json(output, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
