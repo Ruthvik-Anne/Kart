@@ -3,7 +3,7 @@
 **Version**: 1.0.0-rc1  
 **Target Environment**: Next.js 16.4.0 (Turbopack) | React 19.0.0 | TypeScript 5.9.0 | PostgreSQL 16+  
 **Repository Root**: `c:\Users\Vishnu\Downloads\Kart`  
-**License**: Apache-2.0  
+**License**: GPL-3.0-only  
 
 ---
 
