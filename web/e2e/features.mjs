@@ -18,7 +18,7 @@ const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 900 });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
+page.on('console', m => { if (m.type() === 'error' && !/favicon|\/api\/colleges/.test(`${m.text()} ${m.location()?.url ?? ''}`)) errors.push(m.text()); });
 page.on('dialog', d => d.accept());
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -152,10 +152,19 @@ try {
 
   // ---- order review
   await switchUser('Alex Sharma');
-  await go('/food'); await clickText('Add to cart +'); await clickText('Cart'); await waitText('Place order'); await clickText('Place order'); await sleep(600);
+  await go('/food'); await clickText('+ Add'); await clickText('Cart'); await waitText('Place order'); await clickText('Place order'); await sleep(600);
   await switchUser('Campus Bites');
   await go('/vendor/queue');
-  for (const label of ['Start preparing', 'Mark ready', 'Mark collected']) { await clickText(label); await sleep(350); }
+  for (const label of ['Start preparing', 'Mark ready']) { await clickText(label); await sleep(350); }
+  // The shop can no longer mark a paid order collected on its own: it needs the buyer's code.
+  await switchUser('Alex Sharma');
+  await go('/orders');
+  const handoverCode = await page.$eval('[data-handover-code]', el => el.textContent?.trim() ?? '');
+  check('buyer sees the handover code for the ready order', /^[A-Z0-9]{8}$/.test(handoverCode), handoverCode);
+  await switchUser('Campus Bites');
+  await go('/vendor/queue');
+  await page.type('[data-handover-input]', handoverCode);
+  await clickText('Confirm handover'); await sleep(400);
   await switchUser('Alex Sharma');
   await go('/orders');
   await clickText('Rate Campus Bites'); await sleep(300);
@@ -172,7 +181,7 @@ try {
   await go('/xerox');
   await page.type('input[placeholder^="e.g. Physics"]', 'thesis.pdf');
   await attach('input[type=file]', pdf);
-  await clickText('Send print request'); await sleep(600);
+  await clickText('Place print request'); await sleep(600);
   await switchUser('Library Xerox');
   await go('/vendor/print-queue');
   check('print shop sees the attached file name', await has('brief.pdf'));

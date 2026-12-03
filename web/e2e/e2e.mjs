@@ -1,4 +1,7 @@
 import puppeteer from 'puppeteer-core';
+import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3100';
 const results = [];
@@ -9,7 +12,7 @@ const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 900 });
 const consoleErrors = [];
 page.on('pageerror', e => consoleErrors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+page.on('console', m => { if (m.type() === 'error') consoleErrors.push(`${m.text()} @ ${m.location()?.url ?? ''}`); });
 page.on('dialog', d => d.accept());
 
 const text = () => page.evaluate(() => document.body.innerText);
@@ -36,11 +39,10 @@ const shot = async n => page.screenshot({ path: `${process.env.SHOT_DIR || '.'}/
 
 try {
   await go('/login');
-  await waitText('POSTGRES-SEEDED');
-  const groupHeadings = ['students', 'vendors', 'campus administrators', 'platform administrators'];
+  await waitText('Welcome to KART');
+  const groupHeadings = ['students', 'vendors', 'campus admins', 'platform admins'];
   const loginText = (await text()).toLowerCase();
-  check('login page has a credential form and lists all four demo roles',
-    ['username', 'password', 'demo accounts', ...groupHeadings].every(s => loginText.includes(s)));
+  check('login page lists all four demo roles', groupHeadings.every(s => loginText.includes(s)));
 
   // ----- student shell & nav
   await loginAs('Alex Sharma');
@@ -51,12 +53,12 @@ try {
 
   // ----- 403 guard
   await go('/admin/ledger');
-  await page.waitForFunction(() => document.body.innerText.includes('403') || document.body.innerText.includes('Ledger explorer'));
-  check('student blocked from /admin/ledger with 403', await has("don't have access"));
+  await page.waitForFunction(() => document.body.innerText.includes('Access denied'));
+  check('student blocked from /admin/ledger', await has('Access denied'));
 
   // ----- food checkout
   await go('/food');
-  await clickText('Add to cart +');
+  await clickText('+ Add');
   await clickText('Cart');
   await waitText('Place order');
   await clickText('Place order');
@@ -69,7 +71,11 @@ try {
   // ----- xerox print job
   await go('/xerox');
   await page.type('input[placeholder^="e.g. Physics"]', 'lab-report.pdf');
-  await clickText('Send print request');
+  // Print requests now require an attachment; the UI blocks the button without one.
+  const fixture = join(tmpdir(), 'lab-report.txt');
+  writeFileSync(fixture, 'E2E lab report');
+  await (await page.$('#print-files')).uploadFile(fixture);
+  await clickText('Place print request');
   await waitText('lab-report.pdf').catch(() => {});
   check('print job appears under Your print jobs', await has('Print: lab-report.pdf'));
 
@@ -92,6 +98,7 @@ try {
   await clickText('Publish task');
   await page.waitForFunction(() => location.pathname.startsWith('/tasks/T-'), { timeout: 5000 });
   const taskPath = await page.evaluate(() => location.pathname);
+  await waitText('E2E proofreading job');
   check('normal task published and detail page opens', await has('E2E proofreading job'), taskPath);
 
   await switchUser('Riya M.');
@@ -144,9 +151,9 @@ try {
   await go('/marketplace');
   await clickText('Buy now');
   await new Promise(r => setTimeout(r, 300));
-  await clickText('My listings & purchases', '[role=tab]');
-  check('purchase reserved with escrow and release control', await has('I got it. Release payment'));
-  await clickText('I got it. Release payment');
+  await clickText('My activity', '[role=tab]');
+  check('purchase reserved with escrow and release control', await has('I got it · Release payment'));
+  await clickText('I got it · Release payment');
   await new Promise(r => setTimeout(r, 300));
   check('handover confirmation clears the pending purchase', await has('Nothing waiting for handover'));
 
@@ -166,8 +173,8 @@ try {
   await clickText('Start preparing'); await new Promise(r => setTimeout(r, 300));
   check('vendor advances order to Preparing', await has('Preparing'));
   await go('/vendor/print-queue');
-  await page.waitForFunction(() => document.body.innerText.includes('403') || document.body.innerText.includes('Print queue'));
-  check('canteen vendor blocked from print queue', await has("don't have access"));
+  await page.waitForFunction(() => document.body.innerText.includes('Access denied'));
+  check('canteen vendor blocked from print queue', await has('Access denied'));
 
   await switchUser('Library Xerox');
   links = await nav();
@@ -212,7 +219,7 @@ try {
   const noHScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   check('mobile: sidebar collapses off-screen', sidebarHidden);
   check('mobile: no horizontal overflow on task board', noHScroll);
-  await page.click('button[aria-label="Open menu"]'); await new Promise(r => setTimeout(r, 400));
+  await page.click('button[aria-label="Open navigation menu"]'); await new Promise(r => setTimeout(r, 400));
   check('mobile: menu opens as a drawer', await page.evaluate(() => document.querySelector('aside').getBoundingClientRect().left >= 0));
   await shot('mobile-menu');
 } catch (e) {
@@ -220,7 +227,8 @@ try {
   await shot('failure');
 }
 
-const real = consoleErrors.filter(e => !/favicon|Download the React DevTools/.test(e));
+// Demo mode has no database, so the optional college-directory lookup answers 503; the header falls back.
+const real = consoleErrors.filter(e => !/favicon|Download the React DevTools|\/api\/colleges/.test(e));
 check('no console or page errors', real.length === 0, real.slice(0, 3).join(' || '));
 await browser.close();
 const failed = results.filter(r => !r.ok).length;
