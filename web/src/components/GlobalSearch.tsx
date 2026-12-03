@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useKart } from '@/mock/StoreProvider';
 import { Modal, cx, kc, when } from './ui';
-import { navFor } from '@/rbac/policy';
+import { canVisit, navFor } from '@/rbac/policy';
 
 interface Hit {
   id: string;
@@ -59,6 +59,15 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
         meta: `${kc(t.budget)} · ${t.category}`,
       }));
 
+    // Print requests land in the buyer's orders, so search that collection too.
+    const printJobs: Hit[] = k.db.orders
+      .filter(o => o.kind === 'print' && o.buyerId === me.id && `${o.title} ${o.id}`.toLowerCase().includes(query))
+      .slice(0, 3)
+      .map(o => ({
+        id: `o-${o.id}`, title: o.title, href: '/orders', group: 'Print jobs', icon: '🖨️',
+        meta: `${kc(o.amount)} · ${o.status} · ${o.id}`,
+      }));
+
     const events: Hit[] = k.db.events
       .filter(e => e.status === 'approved' && e.date > Date.now() && `${e.name} ${e.desc}`.toLowerCase().includes(query))
       .slice(0, 4)
@@ -67,11 +76,14 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
         meta: `${e.price ? kc(e.price) : 'Free'} · ${when(e.date)}`,
       }));
 
-    return [...pages, ...products, ...listings, ...tasks, ...events];
+    // Only offer destinations this user can actually open; the guard would otherwise
+    // answer with an access-denied page.
+    return [...pages, ...products, ...listings, ...tasks, ...printJobs, ...events]
+      .filter(h => canVisit(me, h.href));
   }, [q, k, me]);
 
   const groups = useMemo(() => {
-    const order = ['Pages', 'Food & supplies', 'Buy / sell / rent', 'Task board', 'Events'];
+    const order = ['Pages', 'Print jobs', 'Food & supplies', 'Buy / sell / rent', 'Task board', 'Events'];
     const map = new Map<string, Hit[]>();
     for (const h of hits) map.set(h.group, [...(map.get(h.group) ?? []), h]);
     return order.filter(g => map.has(g)).map(g => [g, map.get(g)!] as const);
