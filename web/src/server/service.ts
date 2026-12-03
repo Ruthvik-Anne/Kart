@@ -7,7 +7,7 @@ import type { User } from '@/rbac/policy';
 export const ACTIONS = [
   'acceptBid', 'acceptDelivery', 'addProduct', 'advanceOrder', 'anchor', 'approveMilestone', 'cancelOrder', 'cancelReservation', 'cancelTask', 'checkout',
   'confirmHandover', 'createListing', 'createWorkflow', 'deliverOrder', 'handoverToRunner', 'markAllRead', 'markNotificationRead', 'offerService', 'placeBid', 'postTask',
-  'printRequest', 'registerEvent', 'registerVendor', 'requestProviderVerification', 'reserveListing', 'resolveDispute', 'respondQuote',
+  'printRequest', 'registerEvent', 'registerVendor', 'requestProviderVerification', 'requestStudentVerification', 'reserveListing', 'resolveDispute', 'respondQuote',
   'reviewEvent', 'reviewOrder', 'reviewProduct', 'reviewTask', 'reviewVendor', 'reviewVerification', 'savePromo', 'sendMessage',
   'sendQuote', 'setFees', 'setStock', 'settle', 'startWork', 'submitEvent', 'togglePromo', 'toggleStore', 'toggleWishlist', 'topUp',
   'submitWork', 'requestChanges', 'openDispute', 'verifyHandover', 'withdrawListing',

@@ -803,6 +803,19 @@ export class Kart {
     return { ok: true };
   }
 
+  /**
+   * The campus office confirms the student's campus e-mail out of band in this prototype,
+   * so a request only opens a queue entry; the badge is granted on approval.
+   */
+  requestStudentVerification(actor: User): Result {
+    if (!actor.roles.includes('student')) return fail('Only student accounts can verify a campus e-mail.');
+    if (actor.studentVerified) return fail('Your campus e-mail is already verified.');
+    if (this.db.verifications.some(v => v.userId === actor.id && v.kind === 'student' && v.status === 'pending')) return fail('Verification is already pending.');
+    this.db.verifications.unshift({ id: this.id('VR'), userId: actor.id, kind: 'student', status: 'pending' });
+    this.notify(actor.id, 'Campus e-mail verification requested', '/settings');
+    return { ok: true };
+  }
+
   reviewVerification(actor: User, id: string, approve: boolean): Result {
     if (!can(actor, 'user:verify')) return fail('Not allowed.');
     const v = this.db.verifications.find(x => x.id === id);
@@ -813,6 +826,8 @@ export class Kart {
       u.providerEnabled = true;
       if (!this.profile(u.id)) this.db.profiles.push({ userId: u.id, rating: 0, ratingCount: 0, availability: 0.6, completed: {} });
     }
+    // The trust badge is its own verification event, not a side effect of signup or provider approval.
+    if (u && v.kind === 'student') u.studentVerified = approve;
     this.audit(actor.id, `${approve ? 'Approved' : 'Rejected'} ${v.kind} verification for ${u?.name}.`);
     this.notify(v.userId, `Your ${v.kind} verification was ${v.status}`, '/services');
     return { ok: true };

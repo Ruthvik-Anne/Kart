@@ -24,7 +24,7 @@ const ACTIONS = new Set([
   // marketplace, events, services
   'createListing', 'withdrawListing', 'reserveListing', 'confirmHandover', 'cancelReservation',
   'submitEvent', 'reviewEvent', 'registerEvent',
-  'offerService', 'requestProviderVerification', 'reviewVerification',
+  'offerService', 'requestProviderVerification', 'requestStudentVerification', 'reviewVerification',
   // campus operations
   'registerVendor', 'reviewVendor', 'addProduct', 'setStock', 'toggleStore', 'settle', 'setFees',
   'markAllRead', 'markNotificationRead',
