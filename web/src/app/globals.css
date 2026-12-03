@@ -105,6 +105,11 @@
   --brand-700: #3a8a72;
   --brand-50: #1a3530;
   --amber-kart: #d4ae63;
+
+  /* Warm accent panels (promo and notice banners) were staying near-white. */
+  --color-gold-50: #241f13;
+  --color-gold-100: #342b17;
+  --color-gold-700: #d4ae63;
 }
 
 /* ── Base styles ─────────────────────────────────────────────────────────── */

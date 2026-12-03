@@ -37,13 +37,13 @@ export function HandoverPass({ orderId, code, status, storeName, kind, fulfillme
 
   return (
     <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-      <div className="mx-auto rounded-2xl border border-line bg-white p-3 shadow-sm sm:mx-0" data-handover-qr={orderId}>
+      <div className="mx-auto rounded-2xl border border-line bg-surface p-3 shadow-sm sm:mx-0" data-handover-qr={orderId}>
         {origin
           ? <QrCode value={payload} size={168} title={`Handover pass for ${orderId}`} />
           : <div aria-hidden className="h-[168px] w-[168px] animate-pulse rounded-lg bg-[#eef2ec]" />}
         <p className="mt-2 text-center font-mono text-[9px] font-bold uppercase tracking-widest text-muted">{orderId}</p>
         <button type="button" onClick={saveQr} disabled={saved === 'saving'}
-          className="mt-2 w-full rounded-lg border border-[#bcd9c2] bg-white px-2 py-1.5 text-[10px] font-extrabold text-brand-900 hover:bg-brand-50 disabled:opacity-60"
+          className="mt-2 w-full rounded-lg border border-[#bcd9c2] bg-surface px-2 py-1.5 text-[10px] font-extrabold text-brand-900 hover:bg-brand-50 disabled:opacity-60"
           data-save-qr={orderId}>
           {saved === 'saving' ? 'Saving…' : saved === 'done' ? 'Saved ✓' : saved === 'error' ? 'Could not save' : '⬇ Save QR image'}
         </button>
@@ -63,7 +63,7 @@ export function HandoverPass({ orderId, code, status, storeName, kind, fulfillme
           <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#3e7c45]">{isDelivery ? 'Give this code to the delivery person at your door' : 'Handover code'}</p>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <code className="font-mono text-2xl font-extrabold tracking-[0.25em] text-brand-950" data-handover-code>{code}</code>
-            <button type="button" className="rounded-lg border border-[#bcd9c2] bg-white px-2 py-1 text-[10px] font-extrabold text-brand-900 hover:bg-brand-50"
+            <button type="button" className="rounded-lg border border-[#bcd9c2] bg-surface px-2 py-1 text-[10px] font-extrabold text-brand-900 hover:bg-brand-50"
               onClick={() => { void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); }}>
               {copied ? 'Copied' : 'Copy code'}
             </button>
