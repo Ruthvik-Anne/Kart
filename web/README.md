@@ -2,6 +2,8 @@
 
 Role-based campus commerce front-end: Next.js 16, TypeScript, Tailwind 4. It runs against an in-browser mock backend (`src/mock`) that mirrors what the FastAPI services will enforce. KC is simulated; no real money moves.
 
+The project overview, screenshots, full licence tables and deployment notes are in the [root README](../README.md). This file covers the web package itself.
+
 ## Run
 ```
 npm install
@@ -40,4 +42,7 @@ Modules: food, Xerox/print, supplies, services, task board (urgent / short-term 
 - Known gap: the demo build simulates KC and has no production payment, file-storage, or regulatory story yet.
 
 ## Before production
-Replace `src/mock` with the FastAPI + PostgreSQL services, add real authentication, connect the PPI partner behind `PpiAdapter`, add file storage for print jobs and task attachments, and tenant data by campus. Demo data persists in `localStorage` and is shared between tabs.
+The demo build simulates KC and has no production payment, file-storage, or regulatory story yet. Before a real campus rollout: connect a payment processor and payouts, move attachments and print files to object storage, run the Postgres-backed server mode against a managed database with backups, complete a privacy/security review for student data, and replace the legacy `/live` FastAPI workspace with the Next.js services or retire it.
+
+## Licence
+GPL-3.0-only. See the [root licence](../LICENSE) and the third-party licence tables in the [root README](../README.md#licence).
