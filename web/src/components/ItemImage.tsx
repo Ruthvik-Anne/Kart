@@ -92,7 +92,9 @@ export function ItemImage({
   const [loaded, setLoaded] = useState(false);
   const src = getImageUrl(name, type);
 
-  useEffect(() => { setLoaded(false); }, [src]);
+  // A reused instance (catalogue re-render, next product page) must not keep the previous
+  // item's success or failure state.
+  useEffect(() => { setLoaded(false); setFailed(false); }, [src]);
 
   if (type === 'user') {
     return (

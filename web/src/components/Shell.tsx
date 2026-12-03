@@ -79,7 +79,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Thumb-zone navigation for phones. Five destinations at most; everything else lives in the drawer.
   const student = me.roles.includes('student');
   const vendor = me.roles.includes('vendor');
-  const tabs: { href: string; label: string; art?: Icon3DName; icon: string; badge: number }[] = student
+  const preferred: { href: string; label: string; art?: Icon3DName; icon: string; badge: number }[] = student
     ? [
         { href: '/dashboard', label: 'Home', art: 'home', icon: 'M3 10.5 12 3l9 7.5V21H15v-7H9v7H4a1 1 0 0 1-1-1z', badge: 0 },
         { href: '/food', label: 'Food', art: 'food', icon: 'M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-1.5 2-2 4-2 6s.5 3 2 3v9', badge: cart.count },
@@ -102,6 +102,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           { href: '/messages', label: 'Inbox', art: 'bell', icon: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', badge: unread },
           { href: '/admin/reports', label: 'Reports', art: 'chart', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2', badge: 0 },
         ];
+
+  // Store type and permissions vary by role (xerox vs canteen, campus vs platform admin),
+  // so keep only destinations the route guard actually allows, then backfill from the sidebar.
+  const tabs = preferred.filter(t => canVisit(me, t.href));
+  for (const n of items) {
+    if (tabs.length >= 5) break;
+    if (tabs.some(t => t.href === n.href)) continue;
+    tabs.push({ href: n.href, label: n.label, art: navArt(n.href), icon: 'M12 5v14M5 12h14', badge: n.href === '/messages' ? unread : 0 });
+  }
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[260px_minmax(0,1fr)]">
@@ -370,7 +379,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(tabs.length, 1)}, minmax(0, 1fr))` }}>
           {tabs.map(t => {
             const active = path === t.href || (t.href !== '/admin' && t.href !== '/vendor' && path.startsWith(t.href + '/'));
             return (
@@ -401,7 +410,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       )}
                   </span>
                 </span>
-                {t.label}
+                <span className="w-full truncate text-center">{t.label}</span>
                 {t.badge > 0 && (
                   <Bump value={t.badge} className="absolute right-[22%] top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-gold-500 px-1 text-[8px] font-extrabold text-brand-950">
                     {t.badge > 9 ? '9+' : t.badge}
