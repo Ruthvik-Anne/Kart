@@ -11,8 +11,8 @@
     "test": "vitest run",
     "test:e2e": "node e2e/e2e.mjs && node e2e/features.mjs && node e2e/retail.mjs",
     "test:all": "npm run lint && npm test",
-    "db:init": "tsx scripts/db.ts init",
-    "db:account": "tsx scripts/db.ts account",
+    "db:init": "tsx scripts/db.mts init",
+    "db:account": "tsx scripts/db.mts account",
     "test:e2e:features": "node e2e/features.mjs",
     "test:e2e:retail": "node e2e/retail.mjs"
   },
