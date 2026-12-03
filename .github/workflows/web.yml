@@ -40,7 +40,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: npm run db:seed
+      - run: npm run db:init
       - run: docker build -t kart-web-ci .
       - name: Container smoke
         run: |
