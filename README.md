@@ -11,7 +11,7 @@ Campus storefronts, document services, micro-tasks, student resale & rentals, ev
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![Tests](https://img.shields.io/badge/tests-167%20passing-2E7D32)](#testing)
+[![Tests](https://img.shields.io/badge/tests-176%20passing-2E7D32)](#testing)
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-1f6feb)](LICENSE)
 
 [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Architecture](#architecture) · [Security](#security-model) · [Contributing](#contributing) · [Licence](#licence)
@@ -177,7 +177,7 @@ Run from the repository root (they delegate to `web/`):
 | `npm run build` | Production build. |
 | `npm start` | Serve the production build. |
 | `npm run lint` | TypeScript check (`tsc --noEmit`). |
-| `npm test` | Legacy smoke test + all 167 web tests. |
+| `npm test` | Legacy smoke test + all 176 web tests. |
 | `npm run test:e2e` | Real-browser walkthroughs for every role (needs Chrome; set `CHROME_PATH`, `BASE_URL`). |
 | `npm run install:web` | Install `web/` dependencies. |
 
@@ -187,7 +187,7 @@ Inside `web/`: `npm run db:init`, `npm run db:account`, `npm run test:e2e:featur
 
 ```text
 Test Files  15 passed (15)
-Tests      167 passed (167)
+Tests      176 passed (176)
 ```
 
 - **Unit / integration (Vitest):** ledger invariants, audit chain, RBAC and route guards, action allow-list, snapshot filtering, credentials, mocked Postgres concurrency, and domain lifecycles.
@@ -203,7 +203,7 @@ CI expectation: `npm run lint && npm test && npm run build` must stay green.
 - **Server-authoritative actions.** The client never supplies its own identity. The session user is always the first argument, and every action re-checks permissions and ownership.
 - **Explicit action allow-list.** Only named mutations reach the domain layer; everything else is rejected before deserialisation.
 - **CSRF / cross-site writes.** Mutating APIs require JSON and reject cross-site requests using Fetch Metadata (`Sec-Fetch-Site`) plus `Origin`/`Host`, including `Origin: null` and same-site subdomains.
-- **Minimal snapshots.** `viewFor` / `visibleState` return only rows and people attached to the signed-in user. Audit data, the full roster and other students' private workflows stay server-side.
+- **Minimal snapshots.** Every API route returns the same `viewFor` snapshot: only rows and people attached to the signed-in user, with handover codes sent to the buyer alone. Audit data, the full roster and other students' private workflows stay server-side.
 - **Optimistic concurrency.** Version-checked writes with bounded replay prevent lost updates without serialising the whole campus.
 - **Upload limits.** File count, size and content handling are bounded before persistence; print files are scoped to their buyer.
 - **Rate limits.** Sign-in, sign-up, handover-code attempts and other sensitive endpoints are throttled.
