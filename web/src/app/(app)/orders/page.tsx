@@ -37,7 +37,7 @@ export default function Orders() {
                   </div>
                 </div>
                 {o.handoverCode && o.status !== 'Cancelled' && (
-                  <div className="mt-4 rounded-2xl border border-line bg-[#fbfcfa] p-4">
+                  <div className="mt-4 rounded-2xl border border-line bg-surface-2 p-4">
                     <HandoverPass orderId={o.id} code={o.handoverCode} status={o.status}
                       storeName={k.store(o.storeId)?.name} kind={o.kind} fulfillment={o.fulfillment}
                       window={o.window} deliveryDetails={o.deliveryDetails} amount={o.amount} />

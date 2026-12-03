@@ -1,4 +1,4 @@
-// Usage: DATABASE_URL=... npx tsx scripts/db.ts <init|account> [...]
+// Usage: DATABASE_URL=... npx tsx scripts/db.mts <init|account> [...]
 //   init                                   apply db/schema.sql and seed the campus state if empty (no demo logins are created)
 //   account <username> <userId>            create a login for an existing user id (password read from KART_PASSWORD)
 import { readFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ try {
     await pool.query('INSERT INTO accounts (id, campus_id, username, password_hash) VALUES ($1,$2,$3,$4)', [userId, 'main', username, await hash(password)]);
     console.log(`Login "${username}" created for ${userId}.`);
   } else {
-    console.error('Usage: tsx scripts/db.ts init | account <username> <userId>');
+    console.error('Usage: tsx scripts/db.mts init | account <username> <userId>');
     process.exit(1);
   }
 } finally { await pool.end(); }

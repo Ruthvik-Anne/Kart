@@ -1,11 +1,11 @@
 import 'server-only';
 import type { StateStore } from './service';
-import { lockedState, saveState, transaction } from './database';
+import { optimistic } from './database';
 
-/** Postgres-backed StateStore: one row per campus, locked with SELECT ... FOR UPDATE for the length of an action. */
+/** Postgres-backed StateStore: optimistic concurrency, so reads and actions do not queue on one row lock. */
 export const pgStore: StateStore = {
-  transaction: (campusId, fn) => transaction(client => fn({
-    load: () => lockedState(client, campusId),
-    save: db => saveState(client, campusId, db),
+  transaction: (campusId, fn) => optimistic(campusId, ({ state, save }) => fn({
+    load: async () => state,
+    save,
   })),
 };

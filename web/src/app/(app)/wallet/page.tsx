@@ -60,7 +60,7 @@ export default function Wallet() {
                   type="button"
                   onClick={() => setAmount(a)}
                   className={cx(
-                    'rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all',
+                    'rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors',
                     amount === a
                       ? 'bg-gold-500 text-brand-950'
                       : 'border border-brand-600 text-brand-200 hover:border-gold-500 hover:text-gold-400',

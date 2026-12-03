@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@/server/auth';
-import { database, lockedState, saveState, transaction } from '@/server/database';
+import { database } from '@/server/database';
 import { emptyState, Kart, type Db, type Result } from '@/mock/db';
 import type { User } from '@/rbac/policy';
+import { jsonRequest, sameOrigin } from '@/server/http';
+import { pgStore } from '@/server/pgStore';
+import { viewFor } from '@/server/service';
 import { rateLimit } from '@/server/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +24,7 @@ const ACTIONS = new Set([
   // marketplace, events, services
   'createListing', 'withdrawListing', 'reserveListing', 'confirmHandover', 'cancelReservation',
   'submitEvent', 'reviewEvent', 'registerEvent',
-  'offerService', 'requestProviderVerification', 'reviewVerification',
+  'offerService', 'requestProviderVerification', 'requestStudentVerification', 'reviewVerification',
   // campus operations
   'registerVendor', 'reviewVendor', 'addProduct', 'setStock', 'toggleStore', 'settle', 'setFees',
   'markAllRead', 'markNotificationRead',
@@ -29,51 +32,23 @@ const ACTIONS = new Set([
   'anchor', 'tamperDemo',
 ]);
 
-function visibleState(state: Db, user: User): Db {
-  const admin = user.roles.includes('campus_admin') || user.roles.includes('platform_admin');
-  const platform = user.roles.includes('platform_admin');
-  const k = new Kart(state);
-  const ownAccounts = new Set([`USER_WALLET:${user.id}`, `VENDOR_PAYABLE:${user.id}`]);
-  // Delivery jobs are campus-wide: a runner must see the shop, window and drop point before accepting.
-  const deliveryBoard = (o: Db['orders'][number]) =>
-    o.fulfillment === 'delivery' && ['Ready', 'Out for delivery'].includes(o.status);
-  return {
-    ...state,
-    messages: state.messages.filter(m => k.canReadThread(user, m.threadKey)),
-    notifications: state.notifications.filter(n => n.userId === user.id),
-    orders: state.orders.filter(o => admin || o.buyerId === user.id || o.storeId === user.storeId
-      || (user.roles.includes('student') && deliveryBoard(o)))
-      .map(o => o.buyerId === user.id ? o : { ...o, handoverCode: undefined,
-        files: o.storeId === user.storeId ? o.files : undefined }),
-    tickets: state.tickets.filter(t => admin || t.userId === user.id),
-    verifications: state.verifications.filter(v => admin || v.userId === user.id),
-    workflows: state.workflows.filter(w => admin || w.ownerId === user.id),
-    vendorApps: admin ? state.vendorApps : [],
-    audit: admin ? state.audit : [],
-    chain: platform ? state.chain : [],
-    entries: platform ? state.entries : state.entries
-      .filter(e => e.postings.some(p => ownAccounts.has(p.account)))
-      .map(e => ({ ...e, postings: e.postings.map(p => ownAccounts.has(p.account) ? p : { ...p, account: 'COUNTERPARTY' }) })),
-    tasks: state.tasks.map(t => (t.posterId === user.id || t.assigneeId === user.id || admin)
-      ? t : { ...t, attachments: [], milestones: t.milestones.map(m => ({ ...m, deliverables: [] })) }),
-  };
-}
-
 async function ensureState(campusId: string) {
   await database().query(
     'INSERT INTO campus_state (campus_id, data) VALUES ($1, $2::jsonb) ON CONFLICT (campus_id) DO NOTHING',
     [campusId, JSON.stringify(emptyState())]);
 }
 
-function ensureUser(state: Db, identity: User): User {
+/** Refresh the identity fields on the campus user row; report whether anything needs persisting. */
+function ensureUser(state: Db, identity: User): { user: User; changed: boolean } {
   const existing = state.users.find(u => u.id === identity.id);
   if (existing) {
-    Object.assign(existing, { name: identity.name, roles: identity.roles, campusId: identity.campusId });
-    return existing;
+    const changed = existing.name !== identity.name || existing.roles.join() !== identity.roles.join();
+    if (changed) Object.assign(existing, { name: identity.name, roles: identity.roles, campusId: identity.campusId });
+    return { user: existing, changed };
   }
   const user = { id: identity.id, name: identity.name, roles: identity.roles, campusId: identity.campusId };
   state.users.push(user);
-  return user;
+  return { user, changed: true };
 }
 
 export async function GET() {
@@ -81,13 +56,13 @@ export async function GET() {
   if (!identity) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   try {
     await ensureState(identity.campusId);
-    const state = await transaction(async client => {
-      const state = await lockedState(client, identity.campusId);
-      ensureUser(state, identity);
-      await saveState(client, identity.campusId, state);
-      return state;
+    const state = await pgStore.transaction(identity.campusId, async tx => {
+      const snapshot = await tx.load();
+      const { changed } = ensureUser(snapshot, identity);
+      if (changed) await tx.save(snapshot);
+      return viewFor(snapshot, identity);
     });
-    return NextResponse.json({ state: visibleState(state, identity) }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ state }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[state] read failed:', error instanceof Error ? error.message : error);
     return NextResponse.json({ error: 'Campus data is unavailable.' }, { status: 503 });
@@ -95,12 +70,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const origin = req.headers.get('origin');
-  if (origin && origin !== req.nextUrl.origin) {
+  if (!jsonRequest(req) || !sameOrigin(req)) {
     return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
-  }
-  if (!req.headers.get('content-type')?.startsWith('application/json')) {
-    return NextResponse.json({ error: 'Expected JSON.' }, { status: 415 });
   }
   const identity = await currentUser();
   if (!identity) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
@@ -116,24 +87,24 @@ export async function POST(req: NextRequest) {
   }
   try {
     await ensureState(identity.campusId);
-    const output = await transaction(async client => {
-      const state = await lockedState(client, identity.campusId);
-      const actor = ensureUser(state, identity);
+    const output = await pgStore.transaction(identity.campusId, async tx => {
+      const state = await tx.load();
+      const { user: actor } = ensureUser(state, identity);
       const kart = new Kart(state);
       const action = input.action as keyof Kart;
       const method = kart[action];
       if (typeof method !== 'function') throw new Error('Invalid action.');
       const args = input.args as unknown[];
       if (action === 'sendMessage' && Array.isArray(args[3]) && args[3].length) {
-        return { result: { ok: false, error: 'Attachments are unavailable until file storage is connected.' } as Result, state: visibleState(state, actor) };
+        return { result: { ok: false, error: 'Attachments are unavailable until file storage is connected.' } as Result, state: viewFor(state, actor) };
       }
       if (action === 'registerEvent') {
         const event = state.events.find(e => e.id === args[1]);
-        if (event?.price) return { result: { ok: false, error: 'Paid registration is unavailable until payments are connected.' } as Result, state: visibleState(state, actor) };
+        if (event?.price) return { result: { ok: false, error: 'Paid registration is unavailable until payments are connected.' } as Result, state: viewFor(state, actor) };
       }
       const result = (method as (...values: unknown[]) => Result).call(kart, actor, ...args.slice(1));
-      if (result.ok) await saveState(client, identity.campusId, kart.db);
-      return { result, state: visibleState(kart.db, actor) };
+      if (result.ok) await tx.save(kart.db);
+      return { result, state: viewFor(kart.db, actor) };
     });
     return NextResponse.json(output, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

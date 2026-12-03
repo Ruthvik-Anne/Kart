@@ -40,7 +40,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: npm run db:seed
+      - run: npm run db:init
       - run: docker build -t kart-web-ci .
       - name: Container smoke
         run: |
@@ -55,6 +55,9 @@ jobs:
         timeout-minutes: 6
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          # The browser suites drive the demo picker, so keep the app in demo mode even though
+          # DATABASE_URL is set for the unit and integration steps above.
+          DATABASE_URL: ''
           KART_DEMO_MODE: '1'
           KART_SESSION_SECRET: ci-local-demo-secret-at-least-32-characters
           KART_BACKEND_URL: http://127.0.0.1:8000

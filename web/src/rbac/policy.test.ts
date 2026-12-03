@@ -97,6 +97,23 @@ describe('route guard', () => {
     expect(guardFor('/tasks/T-1')?.href).toBe('/tasks');
   });
   it('requires a session everywhere', () => expect(canVisit(null, '/dashboard')).toBe(false));
+  it('denies routes that no nav entry guards, even with a session', () => {
+    expect(canVisit(student, '/not-a-real-page')).toBe(false);
+    expect(canVisit(platformAdmin, '/not-a-real-page')).toBe(false);
+  });
+  it('every app page resolves to a nav guard', () => {
+    const pages = [
+      '/dashboard', '/food', '/wishlist', '/xerox', '/shop', '/product/f1', '/services',
+      '/tasks', '/tasks/new', '/tasks/T-1', '/tasks/workflow', '/my-tasks', '/delivery',
+      '/marketplace', '/events', '/orders', '/messages', '/wallet', '/notifications',
+      '/settings', '/provider', '/vendor', '/vendor/menu', '/vendor/inventory', '/vendor/queue',
+      '/vendor/print-queue', '/vendor/pricing', '/vendor/settlements',
+      '/admin', '/admin/verification', '/admin/vendors', '/admin/events', '/admin/reports',
+      '/admin/disputes', '/admin/ledger', '/admin/chain', '/admin/fraud', '/admin/users',
+      '/admin/fees', '/admin/promos',
+    ];
+    for (const path of pages) expect(guardFor(path), path).toBeDefined();
+  });
   it('sends each role to its own home', () => {
     expect(homeFor(student)).toBe('/dashboard');
     expect(homeFor(canteen)).toBe('/vendor');

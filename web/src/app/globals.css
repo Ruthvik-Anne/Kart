@@ -105,6 +105,11 @@
   --brand-700: #3a8a72;
   --brand-50: #1a3530;
   --amber-kart: #d4ae63;
+
+  /* Warm accent panels (promo and notice banners) were staying near-white. */
+  --color-gold-50: #241f13;
+  --color-gold-100: #342b17;
+  --color-gold-700: #d4ae63;
 }
 
 /* ── Base styles ─────────────────────────────────────────────────────────── */
@@ -156,7 +161,7 @@ body, aside, header, .bg-surface, .bg-canvas {
   100% { background-position:  200% 0; }
 }
 
-.animate-fade-in  { animation: fadeIn  0.22s ease both; }
+.animate-fade-in  { animation: fadeIn  0.22s ease; }
 .animate-slide-up { animation: slideUp 0.28s ease both; }
 .animate-pulse-soft { animation: pulse-soft 1.8s ease-in-out infinite; }
 
@@ -178,6 +183,25 @@ body, aside, header, .bg-surface, .bg-canvas {
 
 /* Mobile tap highlight */
 * { -webkit-tap-highlight-color: transparent; }
+
+/* ── Accessibility ───────────────────────────────────────────────────────── */
+/* Keyboard focus is always visible; pointer clicks stay clean. */
+:focus-visible {
+  outline: 3px solid var(--color-gold-500, #c49a45);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+/* Do not trap keyboard users inside the off-canvas sidebar when it is closed. */
+html { -webkit-text-size-adjust: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /* ── Print ───────────────────────────────────────────────────────────────── */
 @media print {

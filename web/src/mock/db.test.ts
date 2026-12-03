@@ -221,6 +221,23 @@ describe('admin and chain', () => {
     expect(k.reviewVerification(U('a-dean'), 'VR-1', true).ok).toBe(true);
     expect(U('u-meera').providerEnabled).toBe(true);
   });
+  it('campus verification grants the student badge only on approval', () => {
+    k.db.users.push({ id: 'u-new', name: 'New Student', roles: ['student'], campusId: 'main' });
+    expect(k.requestStudentVerification(U('v-bites')).ok).toBe(false); // vendors cannot verify
+    expect(k.requestStudentVerification(U('u-new')).ok).toBe(true);
+    expect(k.requestStudentVerification(U('u-new')).ok).toBe(false);  // already pending
+
+    // Approving a *provider* request must not hand out the campus-e-mail badge.
+    expect(k.requestProviderVerification(U('u-new')).ok).toBe(true);
+    const providerReq = k.db.verifications.find(v => v.userId === 'u-new' && v.kind === 'provider')!;
+    expect(k.reviewVerification(U('a-dean'), providerReq.id, true).ok).toBe(true);
+    expect(U('u-new').providerEnabled).toBe(true);
+    expect(U('u-new').studentVerified).toBeUndefined();
+
+    const studentReq = k.db.verifications.find(v => v.userId === 'u-new' && v.kind === 'student')!;
+    expect(k.reviewVerification(U('a-dean'), studentReq.id, true).ok).toBe(true);
+    expect(U('u-new').studentVerified).toBe(true);
+  });
   it('settlement clears vendor payable', () => {
     k.checkout(U('u-alex'), [{ productId: 'f1', qty: 2 }], '');
     expect(k.settle(U('v-green'), 'st-bites').ok).toBe(false);

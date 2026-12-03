@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card, PageHead, cx } from '@/components/ui';
+import { Button, Card, PageHead, cx } from '@/components/ui';
 import { THEME_KEY, isThemeChoice, resolveTheme, type ThemeChoice } from '@/lib/theme';
+import { useKart } from '@/mock/StoreProvider';
 
 const OPTIONS: { id: ThemeChoice; label: string; note: string }[] = [
   { id: 'light', label: 'Light', note: 'Bright surfaces' },
@@ -11,6 +12,11 @@ const OPTIONS: { id: ThemeChoice; label: string; note: string }[] = [
 
 export default function SettingsPage() {
   const [choice, setChoice] = useState<ThemeChoice>('system');
+  const { k, me, act } = useKart();
+  const student = me?.roles.includes('student') ? me : null;
+  const pending = student
+    ? k.db.verifications.some(v => v.userId === student.id && v.kind === 'student' && v.status === 'pending')
+    : false;
 
   useEffect(() => {
     const stored = localStorage.getItem(THEME_KEY);
@@ -43,6 +49,29 @@ export default function SettingsPage() {
           ))}
         </div>
       </Card>
+
+      {student && (
+        <Card className="mt-4">
+          <h2 className="mb-3 font-display text-lg font-bold">Campus verification</h2>
+          {student.studentVerified ? (
+            <p className="text-xs text-muted">
+              <b className="text-x2f7a45">✓ Campus e-mail verified.</b> Your listings and tasks show the student badge.
+            </p>
+          ) : pending ? (
+            <p className="text-xs text-muted">The campus office is reviewing your verification request.</p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="max-w-md text-xs text-muted">
+                Ask the campus office to confirm your campus e-mail. Verified students get a badge on their
+                marketplace listings and task posts, so buyers and posters know they are from this campus.
+              </p>
+              <Button size="sm" variant="secondary" onClick={() => act(kart => kart.requestStudentVerification(student), 'Verification requested')}>
+                Request verification
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
     </>
   );
 }

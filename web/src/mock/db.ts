@@ -19,7 +19,14 @@ const HOUR = 3_600_000;
 const newCode = () => crypto.randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase();
 
 export interface Store { id: string; name: string; type: StoreType; vendorId: string; open: boolean }
-export interface Product { id: string; storeId: string; name: string; price: number; icon: string; desc: string; stock: number; category: 'food' | 'shop'; mrp?: number }
+export interface Product {
+  id: string; storeId: string; name: string; price: number; icon: string; desc: string; stock: number;
+  category: 'food' | 'shop'; mrp?: number;
+  /** Food only: pure-vegetarian marker shown on the menu (India campus convention). */
+  veg?: boolean;
+  /** Food only: typical preparation time in minutes. */
+  prepMins?: number;
+}
 export interface CartLine { productId: string; qty: number }
 export type OrderStatus = 'Placed' | 'Preparing' | 'Ready' | 'Out for delivery' | 'Collected' | 'Cancelled';
 export interface Order {
@@ -81,6 +88,8 @@ export interface VerificationRequest { id: string; userId: string; kind: 'studen
 
 export interface Listing {
   id: string; sellerId: string; kind: 'sale' | 'rent'; name: string; price: number; condition: string; desc: string; icon: string;
+  /** Where the handover happens, e.g. "Library steps". Optional so older saved demo data still loads. */
+  place?: string;
   status: 'active' | 'reserved' | 'sold' | 'withdrawn'; buyerId?: string; days?: number; amount?: number;
   cycle: number; // bumps on every reservation so each escrow account is unique, even when a rental is re-booked
 }
@@ -794,6 +803,19 @@ export class Kart {
     return { ok: true };
   }
 
+  /**
+   * The campus office confirms the student's campus e-mail out of band in this prototype,
+   * so a request only opens a queue entry; the badge is granted on approval.
+   */
+  requestStudentVerification(actor: User): Result {
+    if (!actor.roles.includes('student')) return fail('Only student accounts can verify a campus e-mail.');
+    if (actor.studentVerified) return fail('Your campus e-mail is already verified.');
+    if (this.db.verifications.some(v => v.userId === actor.id && v.kind === 'student' && v.status === 'pending')) return fail('Verification is already pending.');
+    this.db.verifications.unshift({ id: this.id('VR'), userId: actor.id, kind: 'student', status: 'pending' });
+    this.notify(actor.id, 'Campus e-mail verification requested', '/settings');
+    return { ok: true };
+  }
+
   reviewVerification(actor: User, id: string, approve: boolean): Result {
     if (!can(actor, 'user:verify')) return fail('Not allowed.');
     const v = this.db.verifications.find(x => x.id === id);
@@ -804,6 +826,8 @@ export class Kart {
       u.providerEnabled = true;
       if (!this.profile(u.id)) this.db.profiles.push({ userId: u.id, rating: 0, ratingCount: 0, availability: 0.6, completed: {} });
     }
+    // The trust badge is its own verification event, not a side effect of signup or provider approval.
+    if (u && v.kind === 'student') u.studentVerified = approve;
     this.audit(actor.id, `${approve ? 'Approved' : 'Rejected'} ${v.kind} verification for ${u?.name}.`);
     this.notify(v.userId, `Your ${v.kind} verification was ${v.status}`, '/services');
     return { ok: true };
@@ -1010,14 +1034,15 @@ export class Kart {
   listing(id: string) { return this.db.listings.find(l => l.id === id); }
   private escrowId(l: Listing) { return `${l.id}~${l.cycle}`; }
 
-  createListing(actor: User, d: { kind: 'sale' | 'rent'; name: string; price: number; condition: string; desc: string }): Result {
+  createListing(actor: User, d: { kind: 'sale' | 'rent'; name: string; price: number; condition: string; desc: string; place?: string }): Result {
     if (!can(actor, 'listing:create')) return fail('Not allowed.');
-    const name = d.name.trim(), desc = d.desc.trim();
+    const name = d.name.trim(), desc = d.desc.trim(), place = (d.place ?? '').trim();
     if (!name || name.length > 70 || !desc || desc.length > 250) return fail('Add a name (70 chars max) and description (250 chars max).');
+    if (place.length > 60) return fail('Pickup point must be 60 characters or fewer.');
     if (!Number.isInteger(d.price) || d.price < 1 || d.price > 100_000) return fail('Enter a price from 1 to 100,000 KC.');
     this.db.listings.unshift({
       id: this.id('L'), sellerId: actor.id, kind: d.kind, name, price: d.price, condition: d.condition, desc,
-      icon: d.kind === 'rent' ? '🚲' : '📦', status: 'active', cycle: 0,
+      place: place || 'Campus pickup', icon: d.kind === 'rent' ? '🚲' : '📦', status: 'active', cycle: 0,
     });
     return { ok: true };
   }
@@ -1160,10 +1185,10 @@ export class Kart {
 export function seed(now = Date.now()): Db {
   const common = { campusId: 'main' };
   const users: User[] = [
-    { id: 'u-alex', name: 'Alex Sharma', roles: ['student'], ...common },
-    { id: 'u-riya', name: 'Riya M.', roles: ['student'], providerEnabled: true, ...common },
-    { id: 'u-nikhil', name: 'Nikhil K.', roles: ['student'], providerEnabled: true, ...common },
-    { id: 'u-meera', name: 'Meera P.', roles: ['student'], ...common },
+    { id: 'u-alex', name: 'Alex Sharma', roles: ['student'], studentVerified: true, ...common },
+    { id: 'u-riya', name: 'Riya M.', roles: ['student'], providerEnabled: true, studentVerified: true, ...common },
+    { id: 'u-nikhil', name: 'Nikhil K.', roles: ['student'], providerEnabled: true, studentVerified: true, ...common },
+    { id: 'u-meera', name: 'Meera P.', roles: ['student'], studentVerified: true, ...common },
     { id: 'v-bites', name: 'Campus Bites', roles: ['vendor'], storeId: 'st-bites', storeType: 'canteen', ...common },
     { id: 'v-green', name: 'Green Plate', roles: ['vendor'], storeId: 'st-green', storeType: 'canteen', ...common },
     { id: 'v-xerox', name: 'Library Xerox', roles: ['vendor'], storeId: 'st-xerox', storeType: 'xerox', ...common },
@@ -1180,10 +1205,10 @@ export function seed(now = Date.now()): Db {
   const pr = (id: string, storeId: string, name: string, price: number, icon: string, desc: string, category: 'food' | 'shop', stock = 40): Product =>
     ({ id, storeId, name, price, icon, desc, stock, category });
   const products: Product[] = [
-    { ...pr('f1', 'st-bites', 'Masala Dosa Combo', 85, '🥘', 'Crisp dosa, chutney and filter coffee', 'food'), mrp: 110 },
-    pr('f3', 'st-bites', 'Cold Coffee', 65, '🥤', 'Made to order, ready in 10 minutes', 'food'),
-    pr('f2', 'st-green', 'Paneer Rice Bowl', 120, '🍛', 'A filling lunch between classes', 'food'),
-    pr('f4', 'st-green', 'Veg Sandwich', 60, '🥪', 'Grilled with mint chutney', 'food'),
+    { ...pr('f1', 'st-bites', 'Masala Dosa Combo', 85, '🥘', 'Crisp dosa, chutney and filter coffee', 'food'), mrp: 110, veg: true, prepMins: 12 },
+    { ...pr('f3', 'st-bites', 'Cold Coffee', 65, '🥤', 'Made to order, ready in 10 minutes', 'food'), veg: true, prepMins: 6 },
+    { ...pr('f2', 'st-green', 'Paneer Rice Bowl', 120, '🍛', 'A filling lunch between classes', 'food'), veg: true, prepMins: 15 },
+    { ...pr('f4', 'st-green', 'Veg Sandwich', 60, '🥪', 'Grilled with mint chutney', 'food'), veg: true, prepMins: 8 },
     pr('s1', 'st-scholars', 'Engineering Drawing Kit', 340, '📐', 'Tools for your first year drawing lab', 'shop', 12),
     pr('s2', 'st-scholars', 'A4 Lab Record Bundle', 180, '📚', 'Three lab records and a graph notebook', 'shop', 25),
     pr('s3', 'st-scholars', 'Scientific Calculator', 790, '🧮', 'Non-programmable exam-approved model', 'shop', 8),
@@ -1221,9 +1246,9 @@ export function seed(now = Date.now()): Db {
     ev('E-4', 'u-meera', 'Open Mic Night', '🎸', 'Amphitheatre', 12, 40, 200, 'Music, poetry and stand-up from students.', 'pending'),
   ];
   const listings: Listing[] = [
-    { id: 'L-1', sellerId: 'u-riya', kind: 'sale', name: 'Data Structures Textbook', price: 420, condition: 'Very good', desc: 'Second year edition, lightly highlighted.', icon: '📕', status: 'active', cycle: 0 },
-    { id: 'L-2', sellerId: 'u-nikhil', kind: 'rent', name: 'City Cycle', price: 100, condition: 'Good', desc: 'Daily rental near the main gate, lock included.', icon: '🚲', status: 'active', cycle: 0 },
-    { id: 'L-3', sellerId: 'u-meera', kind: 'sale', name: 'Scientific Calculator', price: 550, condition: 'Like new', desc: 'Exam-approved, with cover.', icon: '🧮', status: 'active', cycle: 0 },
+    { id: 'L-1', sellerId: 'u-riya', kind: 'sale', name: 'Data Structures Textbook', price: 420, condition: 'Very good', desc: 'Second year edition, lightly highlighted.', icon: '📕', place: 'Library steps', status: 'active', cycle: 0 },
+    { id: 'L-2', sellerId: 'u-nikhil', kind: 'rent', name: 'City Cycle', price: 100, condition: 'Good', desc: 'Daily rental near the main gate, lock included.', icon: '🚲', place: 'Main gate', status: 'active', cycle: 0 },
+    { id: 'L-3', sellerId: 'u-meera', kind: 'sale', name: 'Scientific Calculator', price: 550, condition: 'Like new', desc: 'Exam-approved, with cover.', icon: '🧮', place: 'Hostel C lobby', status: 'active', cycle: 0 },
   ];
   const vendorApps: VendorApp[] = [{ id: 'VA-1', name: 'Night Owl Café', ownerName: 'Karan T.', type: 'canteen', status: 'pending' }];
   const db: Db = {

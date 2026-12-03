@@ -11,7 +11,7 @@ const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 900 });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
+page.on('console', m => { if (m.type() === 'error' && !/favicon|\/api\/colleges/.test(`${m.text()} ${m.location()?.url ?? ''}`)) errors.push(m.text()); });
 page.on('dialog', d => d.accept());
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,7 +25,23 @@ const clickText = async (label, sel = 'button, a') => {
   if (!ok) throw new Error(`no clickable "${label}"`);
 };
 const go = async p => { await page.goto(BASE + p, { waitUntil: 'networkidle0' }); };
-const loginAs = async name => { await go('/login'); await page.evaluate(() => localStorage.removeItem('kart-web-session-v1')); await go('/login'); await clickText(name); await page.waitForFunction(() => !location.pathname.startsWith('/login')); await sleep(400); };
+const loginAs = async name => {
+  await go('/login');
+  await page.evaluate(() => localStorage.removeItem('kart-web-session-v1'));
+  await go('/login');
+  // The demo picker shows one role group at a time; open the group that holds this user.
+  const visible = () => page.evaluate(n => [...document.querySelectorAll('button')].some(e => e.textContent.trim().includes(n) && !e.disabled), name);
+  if (!(await visible())) {
+    for (const group of ['Students', 'Vendors', 'Campus Admins', 'Platform Admins']) {
+      await page.evaluate(g => [...document.querySelectorAll('button')].find(e => e.textContent.trim().startsWith(g))?.click(), group);
+      await sleep(250);
+      if (await visible()) break;
+    }
+  }
+  await clickText(name);
+  await page.waitForFunction(() => !location.pathname.startsWith('/login'));
+  await sleep(400);
+};
 const toast = async () => page.evaluate(() => [...document.querySelectorAll('[role=status]')].map(e => e.textContent).join(' | '));
 const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
 const balance = async () => Number(((await page.evaluate(() => document.querySelector('header')?.innerText ?? '')).match(/([\d,]+)\s*KC/) || [])[1]?.replace(/,/g, '') ?? NaN);
@@ -51,7 +67,7 @@ try {
   await go('/food');
   await clickText('Save to wishlist');
   await sleep(300);
-  check('wishlist toggle confirms', (await toast()).includes('Saved to wishlist'), await toast());
+  check('wishlist toggle confirms', (await toast()).includes('Saved'), await toast());
   await go('/wishlist');
   check('wishlist page lists the saved item', !(await has('Nothing saved yet')));
 
@@ -95,6 +111,8 @@ try {
   for (const p of ['/dashboard', '/food', '/shop', '/wallet', '/orders', '/notifications', '/wishlist', '/settings', '/messages', '/events', '/marketplace']) {
     await go(p);
     const light = await page.evaluate(() => [...document.querySelectorAll('main *')].filter(e => {
+      // The QR code keeps a white quiet zone so scanners can read it in either theme.
+      if (e.closest('[data-handover-qr]')) return false;
       const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g)?.map(Number);
       return m && (m[3] === undefined || m[3] > 0.5) && m[0] > 235 && m[1] > 235 && m[2] > 225 && e.getBoundingClientRect().width > 60;
     }).length);

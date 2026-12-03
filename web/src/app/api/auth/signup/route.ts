@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { activeCollege, createAccount, createSession, setSessionCookie } from '@/server/auth';
+import { jsonRequest, sameOrigin } from '@/server/http';
 import { rateLimit } from '@/server/rateLimit';
 import { nameError, normalizeUsername, passwordError, usernameError } from '@/lib/credentials';
 
@@ -9,6 +10,7 @@ export async function POST(req: NextRequest) {
   if (!process.env.DATABASE_URL) {
     return NextResponse.json({ error: 'Sign-up is unavailable: the server database is not configured. Copy .env.example to .env.local and run `npm run db:seed`.' }, { status: 503 });
   }
+  if (!jsonRequest(req) || !sameOrigin(req)) return NextResponse.json({ error: 'Bad request.' }, { status: 400 });
   const fwd = req.headers.get('x-forwarded-for');
   if (!rateLimit(`signup:${(fwd?.split(',')[0]?.trim() || 'local')}`)) {
     return NextResponse.json({ error: 'Too many attempts from this device. Try again in a minute.' }, { status: 429 });

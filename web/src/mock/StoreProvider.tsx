@@ -1,12 +1,11 @@
 'use client';
 // Holds the mock backend in React state, persists it to localStorage, and exposes the demo session.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Kart, seed, type Db, type Result } from './db';
+import { DB_KEY, SESSION_KEY, loadCampusDb } from './persist';
 import type { User } from '@/rbac/policy';
 import { ACTIONS } from '@/server/service';
-
-const DB_KEY = 'kart-web-db-v4';
-const SESSION_KEY = 'kart-web-session-v1';
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error' }
 
@@ -36,6 +35,7 @@ export function useKart(): Ctx {
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const reduce = useReducedMotion();
   const kart = useRef<Kart>(null as unknown as Kart);
   if (!kart.current) kart.current = new Kart(seed());
   const [ready, setReady] = useState(false);
@@ -73,14 +73,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DB_KEY);
-      if (raw) {
-        const db = JSON.parse(raw) as Db;
-        const arrays: (keyof Db)[] = ['users', 'entries', 'tasks', 'listings', 'events', 'tickets', 'vendorApps', 'stores', 'products', 'orders', 'reviews', 'workflows', 'promos', 'promoUses', 'wishlist'];
-        if (arrays.every(key => Array.isArray(db[key]))) kart.current = new Kart(db);
-      }
+      const saved = loadCampusDb(localStorage);
+      if (saved) kart.current = new Kart(saved);
       setSessionId(localStorage.getItem(SESSION_KEY));
-    } catch { /* corrupt saved data: fall back to fresh seed */ }
+    } catch { /* corrupt or blocked storage: fall back to fresh seed */ }
     setReady(true);
   }, []);
 
@@ -117,9 +113,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             try {
               const res = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: name, args }) });
               if (res.status === 401) { setServerUser(null); return { ok: false as const, error: 'Your session expired. Please sign in again.' }; }
-              const data = await res.json() as { result?: Result; db?: Db; error?: string };
+              // A rejected write has a JSON result (409 retryable, 429 throttled); a dead
+              // connection or gateway error does not parse at all.
+              const data: { result?: Result; db?: Db; error?: string } = await res.json().catch(() => ({}));
               if (data.db) latest = { db: data.db, user };
-              return data.result ?? { ok: false as const, error: data.error ?? 'Request failed.' };
+              return data.result ?? { ok: false as const, error: data.error ?? (res.ok ? 'Request failed.' : 'Could not reach the server.') };
             } catch { return { ok: false as const, error: 'Could not reach the server.' }; }
           };
         },
@@ -178,10 +176,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <StoreCtx.Provider value={value}>
       {children}
-      <div aria-live="polite" className="fixed bottom-5 right-5 z-50 grid gap-2">
-        {toasts.map(t => (
-          <div key={t.id} role="status" className={`rounded-xl px-4 py-3 text-xs font-bold text-white shadow-lg ${t.tone === 'error' ? 'bg-red-700' : 'bg-brand-900'}`}>{t.text}</div>
-        ))}
+      <div aria-live="polite" className="fixed inset-x-3 bottom-20 z-50 grid gap-2 md:inset-x-auto md:bottom-5 md:right-5 md:w-auto">
+        <AnimatePresence initial={false}>
+          {toasts.map(t => (
+            <motion.div
+              key={t.id}
+              role="status"
+              layout={!reduce}
+              initial={reduce ? false : { opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
+              transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 30 }}
+              className={`rounded-xl px-4 py-3 text-xs font-bold text-white shadow-lg ${t.tone === 'error' ? 'bg-red-700' : 'bg-brand-900'}`}
+            >
+              {t.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </StoreCtx.Provider>
   );

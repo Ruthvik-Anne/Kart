@@ -1,5 +1,6 @@
 {
   "name": "kart",
+  "license": "GPL-3.0-only",
   "private": true,
   "description": "KART campus commerce platform. The application lives in web/.",
   "scripts": {

@@ -93,4 +93,63 @@ describe('viewFor', () => {
     const v = viewFor(db, admin);
     expect(v.entries.length).toBe(db.entries.length);
   });
+
+  it('ships only the people a student needs, not the whole roster', () => {
+    const d = structuredClone(db);
+    d.users.push({ id: 'u-outsider', name: 'Unrelated Person', roles: ['student'], campusId: 'main' });
+    const v = viewFor(d, alex);
+    expect(v.users.some(u => u.id === 'u-outsider')).toBe(false);
+    expect(v.users.some(u => u.id === 'u-alex')).toBe(true);        // self
+    expect(v.users.some(u => u.id === 'u-meera')).toBe(true);       // posts tasks Alex can see
+    expect(viewFor(d, admin).users.some(u => u.id === 'u-outsider')).toBe(true);
+  });
+
+  it('shows the buyer their handover code but never the vendor or runner', () => {
+    const d = structuredClone(db);
+    const order = {
+      id: 'KRT-code', buyerId: 'u-alex', storeId: 'st-bites', kind: 'food', title: 'Dosa', amount: 85,
+      status: 'Ready', ts: 1, handoverCode: 'SECRET42',
+    } as Db['orders'][number];
+    d.orders.push(order);
+    expect(viewFor(d, d.users.find(u => u.id === 'u-alex')!).orders.find(o => o.id === order.id)?.handoverCode).toBe('SECRET42');
+    expect(viewFor(d, d.users.find(u => u.id === 'v-bites')!).orders.find(o => o.id === order.id)?.handoverCode).toBeUndefined();
+    expect(viewFor(d, d.users.find(u => u.id === 'u-riya')!).orders.some(o => o.id === order.id)).toBe(false);
+  });
+
+  it('lets a student runner discover and keep their delivery jobs', () => {
+    const d = structuredClone(db);
+    d.orders.push({
+      id: 'KRT-run', buyerId: 'u-meera', storeId: 'st-bites', kind: 'food', title: 'Bowl', amount: 120,
+      status: 'Ready', ts: 1, fulfillment: 'delivery', deliveryDetails: 'Hostel B, room 12', handoverCode: 'ABC123',
+    } as Db['orders'][number]);
+    const runner = d.users.find(u => u.id === 'u-alex')!;
+    expect(viewFor(d, runner).orders.some(o => o.id === 'KRT-run')).toBe(true);
+    const assigned = structuredClone(d);
+    assigned.orders.find(o => o.id === 'KRT-run')!.runnerId = 'u-alex';
+    assigned.orders.find(o => o.id === 'KRT-run')!.status = 'Collected';
+    expect(viewFor(assigned, runner).orders.some(o => o.id === 'KRT-run')).toBe(true);
+  });
+
+  it('keeps chain and full ledger visibility to platform admins', () => {
+    const campus = viewFor(db, db.users.find(u => u.id === 'a-dean')!);
+    const platform = viewFor(db, db.users.find(u => u.id === 'p-ops')!);
+    expect(campus.chain).toEqual([]);
+    expect(platform.chain.length).toBe(db.chain.length);
+  });
+
+  it('keeps other students’ pending events, withdrawn listings and workflows private', () => {
+    const d = structuredClone(db);
+    d.events.push({ id: 'E-x', hostId: 'u-riya', name: 'Draft party', desc: '', icon: '🎉', place: 'Hall', date: 1, price: 0, seats: 10, status: 'pending' });
+    d.listings.push({ id: 'L-x', sellerId: 'u-riya', kind: 'sale', name: 'Withdrawn', price: 1, condition: 'Good', desc: '', icon: '📦', status: 'withdrawn', cycle: 0 });
+    d.workflows.push({ id: 'W-x', ownerId: 'u-riya', title: 'Private plan', taskIds: [], createdAt: 1 });
+    const v = viewFor(d, alex);
+    expect(v.events.some(e => e.id === 'E-x')).toBe(false);
+    expect(v.listings.some(l => l.id === 'L-x')).toBe(false);
+    expect(v.workflows.some(w => w.id === 'W-x')).toBe(false);
+    expect(v.vendorApps).toEqual([]);
+    const own = viewFor(d, d.users.find(u => u.id === 'u-riya')!);
+    expect(own.events.some(e => e.id === 'E-x')).toBe(true);
+    expect(own.listings.some(l => l.id === 'L-x')).toBe(true);
+    expect(own.workflows.some(w => w.id === 'W-x')).toBe(true);
+  });
 });

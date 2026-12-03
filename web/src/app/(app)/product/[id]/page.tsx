@@ -6,6 +6,7 @@ import { useCart } from '@/components/CartProvider';
 import { WishButton } from '@/components/Catalog';
 import { StarRating } from '@/components/StarRating';
 import { Badge, Button, Card, Empty, Field, inputCls, kc, Modal, Tabs, when } from '@/components/ui';
+import { ItemImage } from '@/components/ItemImage';
 
 export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -35,9 +36,17 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
     <>
       <nav aria-label="Breadcrumb" className="mb-4 text-xs text-muted"><Link className="hover:underline" href="/dashboard">Home</Link> / <Link className="hover:underline" href={back}>{p.category === 'food' ? 'Food' : 'Supplies'}</Link> / <span className="font-bold text-ink">{p.name}</span></nav>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="grid h-64 place-items-center rounded-2xl bg-gradient-to-br from-xe9f1e7 to-xf8f4e9 text-8xl lg:h-80" aria-hidden>{p.icon}</div>
+        <ItemImage name={p.name} type="product" className="h-64 w-full rounded-2xl lg:h-80" icon={p.icon} />
         <div>
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-brand-700">{store.name}{store.open ? '' : ' · closed'}</div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-brand-700">
+            {store.name}{store.open ? '' : ' · closed'}
+            {p.category === 'food' && p.veg && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[9px] font-bold text-brand-800" aria-label="Vegetarian">
+                <span aria-hidden className="grid h-3.5 w-3.5 place-items-center rounded-[2px] border-[1.5px] border-success-700 p-[2px]"><span className="h-full w-full rounded-full bg-success-700" /></span>
+                Veg
+              </span>
+            )}
+          </div>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">{p.name}</h1>
           <div className="mt-2 flex items-center gap-2 text-xs">
             {rating.count > 0 ? <><StarRating value={Math.round(rating.average)} /> <b>{rating.average.toFixed(1)}</b> <span className="text-muted">({rating.count} review{rating.count === 1 ? '' : 's'})</span></> : <span className="text-muted">No reviews yet</span>}
@@ -48,6 +57,18 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
             {p.mrp && p.mrp > p.price && <><s className="text-sm text-muted">{kc(p.mrp)}</s><Badge>Save {kc(p.mrp - p.price)}</Badge></>}
           </div>
           <div className="mt-2">{p.stock <= 0 ? <Badge tone="red">Out of stock</Badge> : p.stock <= 5 ? <Badge tone="amber">Only {p.stock} left</Badge> : <Badge>{p.stock} in stock</Badge>}</div>
+          {p.category === 'food' && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                {p.prepMins ? `Ready in ~${p.prepMins} min` : 'Made to order'}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                Pickup from {store.name}
+              </span>
+            </p>
+          )}
           {unavailable ? <p className="mt-4 rounded-xl bg-xfff5dc p-3 text-xs text-x806528">{store.open ? 'Out of stock. The store will restock soon.' : `${store.name} is closed right now.`}</p> : (
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1" role="group" aria-label="Quantity">

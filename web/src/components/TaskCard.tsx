@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { motion, useReducedMotion } from 'motion/react';
 import type { Task } from '@/mock/db';
 import { useKart } from '@/mock/StoreProvider';
 import { Badge, ScoreChip, kc, timeLeft, cx } from '@/components/ui';
@@ -16,14 +17,22 @@ const KIND_ICON = { urgent: '⚡', normal: '⏱', long_term: '📅' } as const;
 
 export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
   const { k, me } = useKart();
+  const reduce = useReducedMotion();
   const pr = k.priority(t);
+  const poster = k.user(t.posterId);
   const mine = t.bids.find(b => b.providerId === me?.id);
   const match = showMatch && mine ? k.match(t, mine) : null;
   const overdue = t.deadline < Date.now();
   const tl = timeLeft(t.deadline);
 
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-line bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-brand-200">
+    <motion.article
+      className="group relative overflow-hidden rounded-2xl border border-line bg-surface transition-[box-shadow,border-color] duration-200 hover:shadow-md hover:border-brand-200"
+      initial={reduce ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={reduce ? undefined : { y: -2 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+    >
       {/* Urgency accent bar */}
       {t.kind === 'urgent' && (
         <div className="absolute left-0 top-0 bottom-0 w-1 bg-gold-500 rounded-l-2xl" />
@@ -63,6 +72,11 @@ export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
               </svg>
               {k.posterLabel(t, me)}
+              {!t.anonymous && poster?.studentVerified && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-brand-50 px-1 text-[8px] font-bold text-brand-800" title="Verified student">
+                  ✓ Verified
+                </span>
+              )}
             </span>
           )}
           <span className="flex items-center gap-1 text-muted">
@@ -84,12 +98,18 @@ export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
 
         {/* Footer */}
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-          <strong className="font-display text-xl text-ink">{kc(t.budget)}</strong>
+          <div>
+            <strong className="font-display text-xl text-ink">{kc(t.budget)}</strong>
+            <span className="mt-0.5 flex items-center gap-1 text-[9px] font-bold text-muted">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+              Escrow protected
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             {match && <ScoreChip score={match.score} label="Match" parts={match.parts} />}
             <Link
               href={`/tasks/${t.id}`}
-              className="flex items-center gap-1 rounded-xl bg-brand-50 border border-brand-100 px-3 py-2 text-[11px] font-bold text-brand-900 transition-all hover:bg-brand-900 hover:text-cream-50 hover:border-brand-900"
+              className="flex items-center gap-1 rounded-xl bg-brand-50 border border-brand-100 px-3 py-2 text-[11px] font-bold text-brand-900 transition-colors hover:bg-brand-900 hover:text-cream-50 hover:border-brand-900"
             >
               View
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
@@ -99,6 +119,6 @@ export function TaskCard({ t, showMatch }: { t: Task; showMatch?: boolean }) {
           </div>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
